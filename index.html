@@ -320,9 +320,9 @@
             <button class="seg" data-mode="meeting">🤝 자동 회의</button>
           </div>
           <div class="pills" id="turnPills" hidden>
-            <button class="pill" data-turns="4">4턴</button>
-            <button class="pill" data-turns="6">6턴</button>
-            <button class="pill" data-turns="8">8턴</button>
+            <button class="pill" data-turns="10">10턴</button>
+            <button class="pill" data-turns="30">30턴</button>
+            <button class="pill" data-turns="60">60턴</button>
           </div>
         </div>
         <div class="composer-row">
@@ -376,7 +376,7 @@
     tab: "instructions",
     target: store.get(TARGET_KEY) === "pickle" ? "pickle" : "muse",
     mode: store.get(MODE_KEY) === "meeting" ? "meeting" : "single",
-    turns: [4, 6, 8].includes(Number(store.get(TURNS_KEY))) ? Number(store.get(TURNS_KEY)) : 4,
+    turns: [10, 30, 60].includes(Number(store.get(TURNS_KEY))) ? Number(store.get(TURNS_KEY)) : 30,
     pending: [],
     items: [],
     acked: new Set(JSON.parse(store.get(ACK_KEY) || "[]")),
@@ -751,7 +751,7 @@
 
   $$("#turnPills .pill").forEach((pill) => {
     pill.addEventListener("click", () => {
-      state.turns = Number(pill.dataset.turns) || 4;
+      state.turns = Number(pill.dataset.turns) || 30;
       store.set(TURNS_KEY, String(state.turns));
       renderComposer();
     });
