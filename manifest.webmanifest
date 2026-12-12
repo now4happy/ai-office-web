@@ -1,7 +1,7 @@
 {
   "name": "AI 비서실",
   "short_name": "AI 비서실",
-  "description": "피클AI × 뮤즈1 × 뮤즈2 — 지시와 자동 회의를 한 화면에서.",
+  "description": "피클AI × 뮤즈1 · 뮤즈2 · 뮤즈N — 지시와 자동 회의를 한 화면에서.",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "/ai-office-web/",
@@ -14,13 +14,25 @@
       "src": "icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
