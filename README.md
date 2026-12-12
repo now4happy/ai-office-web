@@ -4,14 +4,14 @@
 비밀값은 없습니다. 대화는 Render에 올린 릴레이(`ai-office-relay`)를 통해 오갑니다.
 
 - 라이브: `https://now4happy.github.io/ai-office-web/`
-- 릴레이: `https://ai-office-relay.onrender.com`
+- 릴레이: `https://ai-office-relay-4lx3.onrender.com`
 
 ## 1. 채워야 하는 값 두 개 — `config.js`
 
 ```js
 window.AI_OFFICE_CONFIG = {
   GOOGLE_CLIENT_ID: "…apps.googleusercontent.com",   // Google OAuth 웹 클라이언트 ID
-  RELAY_BASE_URL: "https://ai-office-relay.onrender.com",
+  RELAY_BASE_URL: "https://ai-office-relay-4lx3.onrender.com",
 };
 ```
 
