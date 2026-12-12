@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="AI 비서실" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<title>AI 비서실 · 피클AI × 뮤즈1 × 뮤즈2</title>
+<title>AI 비서실 · 피클AI × 뮤즈1 × 뮤즈2 × 뮤즈3</title>
 <style>
   :root{
     --bg:#F6F5F1;
@@ -129,6 +129,14 @@
   .chip[data-target="muse"] .swatch{background:#A996E8}
   .chip[data-target="muse2"] .swatch{background:#6FA8E8}
   .chip.active{border-color:var(--ink);color:var(--ink);background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.03)}
+  .chip.add,.pill.add{border-style:dashed;color:var(--muted);font-weight:700}
+  .chip.add:hover,.pill.add:hover{border-color:#CFC7B4;color:var(--ink)}
+
+  /* ---------- 회의 참가자 ---------- */
+  .participants-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .participants-row .hint{flex:0 0 auto;margin:0}
+  .pills.wrap{display:flex;flex-wrap:wrap;gap:6px}
+  .pill .pdot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle;border:1px solid rgba(0,0,0,.06)}
 
   /* ---------- 지시 카드 ---------- */
   .pending-card{border:1px solid var(--line);border-radius:14px;padding:12px;background:#FBFAF7}
@@ -249,7 +257,7 @@
   <div class="login-card">
     <div class="logo">🏢</div>
     <h1>AI 비서실</h1>
-    <p>피클AI × 뮤즈1 × 뮤즈2 · 자동 회의 콘솔</p>
+    <p>피클AI × 뮤즈1 × 뮤즈2 × 뮤즈3 · 자동 회의 콘솔</p>
     <div id="gsiButton"></div>
     <div id="loginError" class="login-error" hidden></div>
     <div id="configNotice" hidden>
@@ -273,7 +281,7 @@
         <div class="mark">🏢</div>
         <div>
           <h1>AI 비서실</h1>
-          <p id="whoami">피클AI × 뮤즈1 × 뮤즈2</p>
+          <p id="whoami">피클AI × 뮤즈1 × 뮤즈2 × 뮤즈3</p>
         </div>
       </div>
       <div class="top-right">
@@ -293,11 +301,7 @@
     <section id="panel-instructions" class="panel" role="tabpanel">
       <div class="card">
         <div class="card-head"><h2>대상 선택</h2><span class="hint">1회 질문</span></div>
-        <div class="chips" id="targetChips">
-          <button class="chip active" data-target="muse"><span class="swatch"></span>뮤즈1</button>
-          <button class="chip" data-target="pickle"><span class="swatch"></span>피클AI</button>
-          <button class="chip" data-target="muse2"><span class="swatch"></span>뮤즈2</button>
-        </div>
+        <div class="chips" id="targetChips"></div>
         <label class="field-label" for="instructionInput">지시 · 질문</label>
         <textarea id="instructionInput" maxlength="4000" rows="4" placeholder="예) 이번 주 겨울 라이딩 장비 예산 30만원으로 정리해 줘"></textarea>
         <div class="row-between">
@@ -340,12 +344,12 @@
             <button class="pill" data-turns="60">60턴</button>
           </div>
         </div>
+        <div class="participants-row" id="participantRow" hidden>
+          <span class="hint">참가자 <b id="participantCount">3</b>명</span>
+          <div class="pills wrap" id="participantPills"></div>
+        </div>
         <div class="composer-row">
-          <select id="roomTarget" class="select" aria-label="대상 선택">
-            <option value="muse">뮤즈1</option>
-            <option value="pickle">피클AI</option>
-            <option value="muse2">뮤즈2</option>
-          </select>
+          <select id="roomTarget" class="select" aria-label="대상 선택"></select>
           <textarea id="roomInput" rows="1" maxlength="4000" placeholder="메시지를 입력하세요"></textarea>
           <button id="roomSend" class="primary send" aria-label="보내기">➤</button>
         </div>
@@ -377,7 +381,12 @@
   const MODE_KEY = "aio.composer.mode";
   const TURNS_KEY = "aio.meetingTurns";
   const TARGET_KEY = "aio.target";
+  const ROOM_TARGET_KEY = "aio.roomTarget";
   const ACK_KEY = "aio.acked";
+  const MUSE_KEY = "aio.museList";
+  const PICKLE_KEY = "aio.pickleList";
+  const PARTICIPANTS_KEY = "aio.participants";
+  const MUSE_MAX = 99;
 
   const store = {
     get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
@@ -385,12 +394,20 @@
     del(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
   };
 
+  /* 추가한 뮤즈·피클은 브라우저를 닫아도 남도록 localStorage에 둡니다. */
+  const saved = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+
   class AuthError extends Error {}
   class LimitError extends Error {}
 
   const state = {
     tab: "instructions",
-    target: ["pickle", "muse2"].indexOf(store.get(TARGET_KEY)) >= 0 ? store.get(TARGET_KEY) : "muse",
+    target: "muse",
+    roomTarget: "muse",
+    participants: [],
     mode: store.get(MODE_KEY) === "meeting" ? "meeting" : "single",
     turns: [10, 30, 60].includes(Number(store.get(TURNS_KEY))) ? Number(store.get(TURNS_KEY)) : 30,
     pending: [],
@@ -487,7 +504,7 @@
     $("#loginView").hidden = true;
     $("#appView").hidden = false;
     const email = store.get(EMAIL_KEY) || "";
-    $("#whoami").textContent = email || "피클AI × 뮤즈1 × 뮤즈2";
+    $("#whoami").textContent = email || "피클AI × 뮤즈1 × 뮤즈2 × 뮤즈3";
     $("#whoami").title = email;
     setTab(state.tab, true);
     startTimers();
@@ -644,26 +661,200 @@
   /* ------------------------------------------------------------------ */
   /* 공통 표시                                                           */
   /* ------------------------------------------------------------------ */
-  const SOURCE_LABEL = { web: "뮤즈1", "agent-room": "뮤즈1", pickle: "피클AI", muse2: "뮤즈2" };
-  const SOURCE_CLASS = { web: "muse", "agent-room": "muse", pickle: "pickle", muse2: "muse2" };
-  const SOURCE_EMOJI = { web: "🎭", "agent-room": "🎭", pickle: "🥒", muse2: "💠" };
-  const TARGET_SOURCE = { muse: "web", pickle: "pickle", muse2: "muse2" };
+  /* ------------------------------------------------------------------ */
+  /* 참가자 색·이름 (뮤즈1..N · 피클AI..N 동적)                            */
+  /* ------------------------------------------------------------------ */
+  const MUSE_COLORS = [
+    { bg: "#E4DCFA", ink: "#2C2150" }, // 뮤즈1 · 보라
+    { bg: "#D8E7FB", ink: "#123257" }, // 뮤즈2 · 파랑
+    { bg: "#FBE7E1", ink: "#5A2418" }, // 뮤즈3 · 살구
+    { bg: "#FCE8D5", ink: "#5B3410" }, // 뮤즈4 · 로즈크림
+    { bg: "#DDF2E4", ink: "#14452C" }, // 뮤즈5 · 민트
+    { bg: "#E7E3FB", ink: "#2F2A56" }, // 뮤즈6 · 라벤더
+    { bg: "#E1F0F2", ink: "#0F3B42" }, // 뮤즈7 · 하늘
+    { bg: "#F7E7F2", ink: "#5A1F45" }, // 뮤즈8 · 분홍
+    { bg: "#FBEFDC", ink: "#543B0F" }, // 뮤즈9 · 크림
+    { bg: "#E4EEDA", ink: "#2C3D18" }  // 뮤즈10 · 올리브
+  ];
+  const MUSE_EMOJI = ["🎭", "💠", "✨", "🔸", "🌿", "🎼", "🫧", "🪶", "🔹", "🌙"];
+  const PICKLE_COLORS = [
+    { bg: "#CFEFE0", ink: "#0E3B2C" }, // 피클AI
+    { bg: "#DCF3E7", ink: "#12452F" }, // 피클2
+    { bg: "#C6EBDB", ink: "#0B3A29" }, // 피클3
+    { bg: "#E6F6EE", ink: "#174E37" }  // 피클4
+  ];
+  const PICKLE_EMOJI = ["🥒", "🥬", "🫒", "🌱"];
 
-  function agentName(source) { return SOURCE_LABEL[source] || "상대"; }
-  function agentClass(source) { return SOURCE_CLASS[source] || "muse"; }
+  function readNumbers(key, defaults) {
+    let extra = [];
+    try {
+      const raw = JSON.parse(saved.get(key) || "[]");
+      if (Array.isArray(raw)) extra = raw.map(Number).filter((n) => Number.isInteger(n) && n >= 2 && n <= MUSE_MAX);
+    } catch (e) { extra = []; }
+    return Array.from(new Set(defaults.concat(extra))).sort((a, b) => a - b);
+  }
+
+  function museNumbers() { return readNumbers(MUSE_KEY, [1, 2, 3]); }
+  function pickleNumbers() { return readNumbers(PICKLE_KEY, [1]); }
+
+  /* 화면에 보이는 순서: 뮤즈1 · 피클AI · 뮤즈2 · 뮤즈3 · … · 피클2 · … */
+  function availableTargets() {
+    const muses = museNumbers();
+    const pickles = pickleNumbers();
+    const ids = ["muse"];
+    if (pickles.indexOf(1) >= 0) ids.push("pickle");
+    muses.filter((n) => n >= 2).forEach((n) => ids.push("muse" + n));
+    pickles.filter((n) => n >= 2).forEach((n) => ids.push("pickle" + n));
+    return ids;
+  }
+
+  function targetSource(id) { return id === "muse" ? "web" : String(id || "muse"); }
+  function targetFromSource(source) {
+    const value = String(source || "");
+    return value === "web" || value === "agent-room" ? "muse" : value;
+  }
+
+  function sourceNumber(source) {
+    const value = targetFromSource(source);
+    if (value === "muse" || value === "pickle") return 1;
+    const match = /^(muse|pickle)([2-9]|[1-9][0-9])$/.exec(value);
+    return match ? Number(match[2]) : 0;
+  }
+
+  function agentInfo(source) {
+    const id = targetFromSource(source);
+    const number = sourceNumber(id);
+    if (id.indexOf("pickle") === 0) {
+      const index = Math.max(0, number - 1) % PICKLE_COLORS.length;
+      const color = PICKLE_COLORS[index];
+      return {
+        name: number >= 2 ? "피클" + number : "피클AI",
+        emoji: PICKLE_EMOJI[index],
+        cls: "pickle",
+        bg: color.bg,
+        ink: color.ink
+      };
+    }
+    const index = Math.max(0, number - 1) % MUSE_COLORS.length;
+    const color = MUSE_COLORS[index];
+    return {
+      name: number >= 1 ? "뮤즈" + number : "상대",
+      emoji: MUSE_EMOJI[index],
+      cls: "muse",
+      bg: color.bg,
+      ink: color.ink
+    };
+  }
+
+  function agentName(source) { return agentInfo(source).name; }
+  function paint(info) { return ' style="background:' + info.bg + ';color:' + info.ink + '"'; }
+  function dot(info) { return ' style="background:' + info.bg + '"'; }
+
+  function normalizeTarget(id) {
+    return availableTargets().indexOf(id) >= 0 ? id : "muse";
+  }
+
+  function orderedParticipants() {
+    const ids = availableTargets();
+    return ids.filter((id) => state.participants.indexOf(id) >= 0);
+  }
+
+  function saveParticipants() {
+    saved.set(PARTICIPANTS_KEY, JSON.stringify(state.participants));
+    const count = orderedParticipants().length;
+    const badge = $("#participantCount");
+    if (badge) badge.textContent = String(count);
+  }
+
+  function readParticipants() {
+    let raw = [];
+    try { raw = JSON.parse(saved.get(PARTICIPANTS_KEY) || "[]"); } catch (e) { raw = []; }
+    const ids = availableTargets();
+    let picked = Array.isArray(raw) ? raw.map(String).filter((id) => ids.indexOf(id) >= 0) : [];
+    if (picked.length < 2) picked = ["muse", "pickle", "muse2"].filter((id) => ids.indexOf(id) >= 0);
+    return picked;
+  }
+
+  function addNumbered(kind) {
+    const numbers = kind === "pickle" ? pickleNumbers() : museNumbers();
+    const next = Math.max.apply(null, numbers) + 1;
+    if (next > MUSE_MAX) return toast((kind === "pickle" ? "피클" : "뮤즈") + "는 " + MUSE_MAX + "까지 추가할 수 있습니다.", true);
+    const merged = Array.from(new Set(numbers.concat(next))).sort((a, b) => a - b);
+    saved.set(kind === "pickle" ? PICKLE_KEY : MUSE_KEY, JSON.stringify(merged));
+    const id = kind + next;
+    if (state.participants.indexOf(id) < 0) state.participants.push(id);
+    saveParticipants();
+    renderTargets();
+    renderParticipantPills();
+    renderRoomTargets();
+    renderComposer();
+    toast(agentName(targetSource(id)) + "를 추가했습니다 · 회의 참가자에 포함");
+  }
 
   /* ------------------------------------------------------------------ */
   /* 비서실 지시                                                         */
   /* ------------------------------------------------------------------ */
-  $$("#targetChips .chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      state.target = TARGET_SOURCE[chip.dataset.target] ? chip.dataset.target : "muse";
-      store.set(TARGET_KEY, state.target);
-      $$("#targetChips .chip").forEach((c) => c.classList.toggle("active", c === chip));
-      renderInstructions();
-      renderInstructionReplies();
-      pollInstructions();
-    });
+  function renderTargets() {
+    const host = $("#targetChips");
+    if (!host) return;
+    const ids = availableTargets();
+    state.target = normalizeTarget(state.target);
+    host.innerHTML = ids.map((id) => {
+      const info = agentInfo(targetSource(id));
+      return '<button class="chip' + (id === state.target ? " active" : "") + '" data-target="' + esc(id) + '">' +
+        '<span class="swatch"' + dot(info) + '></span>' + esc(info.name) + "</button>";
+    }).join("") +
+      '<button class="chip add" data-add="muse">+ 뮤즈</button>' +
+      '<button class="chip add" data-add="pickle">+ 피클</button>';
+  }
+
+  $("#targetChips").addEventListener("click", (event) => {
+    const chip = event.target.closest(".chip");
+    if (!chip) return;
+    if (chip.dataset.add) return addNumbered(chip.dataset.add);
+    state.target = normalizeTarget(chip.dataset.target);
+    store.set(TARGET_KEY, state.target);
+    renderTargets();
+    renderInstructions();
+    renderInstructionReplies();
+    pollInstructions();
+  });
+
+  function renderParticipantPills() {
+    const host = $("#participantPills");
+    if (!host) return;
+    const ids = availableTargets();
+    state.participants = orderedParticipants();
+    if (state.participants.length < 2) {
+      state.participants = ["muse", "pickle", "muse2"].filter((id) => ids.indexOf(id) >= 0);
+    }
+    host.innerHTML = ids.map((id) => {
+      const info = agentInfo(targetSource(id));
+      const active = state.participants.indexOf(id) >= 0;
+      return '<button class="pill' + (active ? " active" : "") + '" data-participant="' + esc(id) + '">' +
+        '<span class="pdot"' + dot(info) + '></span>' + esc(info.name) + "</button>";
+    }).join("") +
+      '<button class="pill add" data-add="muse">+ 뮤즈</button>' +
+      '<button class="pill add" data-add="pickle">+ 피클</button>';
+    saveParticipants();
+  }
+
+  $("#participantPills").addEventListener("click", (event) => {
+    const pill = event.target.closest("[data-participant], [data-add]");
+    if (!pill) return;
+    if (pill.dataset.add) return addNumbered(pill.dataset.add);
+    const id = pill.dataset.participant;
+    const at = state.participants.indexOf(id);
+    if (at >= 0) {
+      if (state.participants.length <= 2) return toast("회의에는 2명 이상 필요합니다.", true);
+      state.participants.splice(at, 1);
+    } else {
+      state.participants.push(id);
+    }
+    state.participants = orderedParticipants();
+    saveParticipants();
+    renderParticipantPills();
+    renderComposer();
   });
 
   const instructionInput = $("#instructionInput");
@@ -676,7 +867,7 @@
     if (!message) return toast("보낼 지시를 입력해 주세요.", true);
     sendMessage({
       message: message,
-      source: TARGET_SOURCE[state.target],
+      source: targetSource(state.target),
       meeting_turns: 1,
       button: $("#sendInstruction"),
       onDone: () => { instructionInput.value = ""; $("#instrCount").textContent = "0 / 4000"; }
@@ -684,21 +875,22 @@
   });
 
   function renderInstructions() {
-    const targetSource = TARGET_SOURCE[state.target];
-    const mine = state.pending.filter((item) => item.source === targetSource && !item.meeting_id);
+    const targetSrc = targetSource(state.target);
+    const mine = state.pending.filter((item) => item.source === targetSrc && !item.meeting_id);
     const host = $("#instructionStatus");
 
     if (!mine.length) {
       host.innerHTML = '<div class="empty">✅ 대기 중인 지시가 없습니다.</div>';
     } else {
-      host.innerHTML = mine.map((item) =>
-        '<div class="pending-card">' +
-          '<div class="pc-top"><span class="tag ' + agentClass(item.source) + '">' + esc(agentName(item.source)) + '</span>' +
+      host.innerHTML = mine.map((item) => {
+        const info = agentInfo(item.source);
+        return '<div class="pending-card">' +
+          '<div class="pc-top"><span class="tag"' + paint(info) + '>' + esc(info.name) + '</span>' +
           '<span class="tag wait">답변 대기</span>' +
           '<span class="pc-meta">' + esc(relTime(item.created_at)) + '</span></div>' +
           '<div class="pc-body">' + esc(item.message) + '</div>' +
-        '</div>'
-      ).join("");
+        '</div>';
+      }).join("");
       if (state.tab === "instructions" && !document.hidden) {
         ackVisible(mine.map((item) => item.id));
       }
@@ -718,9 +910,9 @@
   }
 
   function renderInstructionReplies() {
-    const targetSource = TARGET_SOURCE[state.target];
+    const targetSrc = targetSource(state.target);
     const done = state.items
-      .filter((item) => item.reply && !item.meeting_id && item.source === targetSource)
+      .filter((item) => item.reply && !item.meeting_id && item.source === targetSrc)
       .slice(-5)
       .reverse();
     const host = $("#instructionReplies");
@@ -728,15 +920,16 @@
       host.innerHTML = '<div class="empty">아직 답변이 없습니다.</div>';
       return;
     }
-    host.innerHTML = done.map((item) =>
-      '<div class="pending-card">' +
-        '<div class="pc-top"><span class="tag ' + agentClass(item.source) + '">' + esc(agentName(item.source)) + '</span>' +
+    host.innerHTML = done.map((item) => {
+      const info = agentInfo(item.source);
+      return '<div class="pending-card">' +
+        '<div class="pc-top"><span class="tag"' + paint(info) + '>' + esc(info.name) + '</span>' +
         '<span class="tag done">답변 완료</span>' +
         '<span class="pc-meta">' + esc(relTime(item.replied_at || item.created_at)) + '</span></div>' +
         '<div class="pc-body">' + esc(item.message) + '</div>' +
         '<div class="pc-reply">' + esc(item.reply) + '</div>' +
-      '</div>'
-    ).join("");
+      '</div>';
+    }).join("");
   }
 
   /* ------------------------------------------------------------------ */
@@ -773,28 +966,49 @@
     });
   });
 
+  function renderRoomTargets() {
+    const ids = availableTargets();
+    state.roomTarget = normalizeTarget(state.roomTarget);
+    roomTarget.innerHTML = ids.map((id) => {
+      const info = agentInfo(targetSource(id));
+      return '<option value="' + esc(id) + '"' + (id === state.roomTarget ? " selected" : "") + '>' +
+        esc(info.name) + "</option>";
+    }).join("");
+  }
+
   function renderComposer() {
     const meeting = state.mode === "meeting";
     $$(".seg").forEach((button) => button.classList.toggle("active", button.dataset.mode === state.mode));
     turnPills.hidden = !meeting;
     roomTarget.hidden = meeting;
+    $("#participantRow").hidden = !meeting;
     $$("#turnPills .pill").forEach((pill) => pill.classList.toggle("active", Number(pill.dataset.turns) === state.turns));
     roomInput.placeholder = meeting
       ? "회의 주제를 입력하세요"
       : "메시지를 입력하세요";
+    if (meeting) {
+      renderParticipantPills();
+      saveParticipants();
+    }
   }
 
-  roomTarget.addEventListener("change", renderComposer);
+  roomTarget.addEventListener("change", () => {
+    state.roomTarget = normalizeTarget(roomTarget.value);
+    store.set(ROOM_TARGET_KEY, state.roomTarget);
+  });
   $("#roomSend").addEventListener("click", sendFromRoom);
 
   function sendFromRoom() {
     const message = roomInput.value.trim();
     if (!message) return toast("보낼 메시지를 입력해 주세요.", true);
     const meeting = state.mode === "meeting";
+    const picked = orderedParticipants();
+    if (meeting && picked.length < 2) return toast("회의 참가자를 2명 이상 선택해 주세요.", true);
     sendMessage({
       message: message,
-      source: meeting ? "web" : (TARGET_SOURCE[roomTarget.value] || "web"),
+      source: meeting ? "web" : targetSource(state.roomTarget),
       meeting_turns: meeting ? state.turns : 1,
+      participants: meeting ? picked.map(targetSource) : null,
       button: $("#roomSend"),
       onDone: () => { roomInput.value = ""; roomInput.style.height = "auto"; }
     });
@@ -812,11 +1026,15 @@
         body: {
           message: options.message,
           source: options.source,
-          meeting_turns: options.meeting_turns
+          meeting_turns: options.meeting_turns,
+          participants: options.participants || undefined
         }
       });
       if (options.onDone) options.onDone();
-      toast(options.meeting_turns >= 2 ? "회의를 시작했습니다 (" + options.meeting_turns + "턴)" : agentName(options.source) + "에게 전달했습니다");
+      const count = options.participants ? options.participants.length : 0;
+      toast(options.meeting_turns >= 2
+        ? "회의를 시작했습니다 (" + options.meeting_turns + "턴 · " + count + "자)"
+        : agentName(options.source) + "에게 전달했습니다");
       await refreshAll();
     } catch (error) {
       if (error instanceof AuthError) return handleAuthError();
@@ -842,8 +1060,8 @@
       const meeting = Boolean(item.meeting_id);
       const turn = Number(item.turn_index || 1);
       const max = Number(item.max_turns || 1);
-      const cls = agentClass(item.source);
-      const name = agentName(item.source);
+      const info = agentInfo(item.source);
+      const name = info.name;
 
       const party = meeting && Array.isArray(item.participants) ? item.participants.length : 0;
       if (!meeting || turn === 1) {
@@ -864,20 +1082,20 @@
 
       if (item.reply) {
         html.push(
-          '<div class="msg ' + cls + '"><div class="avatar">' + SOURCE_EMOJI[item.source] + '</div>' +
+          '<div class="msg ' + info.cls + '"><div class="avatar"' + dot(info) + '>' + info.emoji + '</div>' +
             '<div class="bubble-col">' +
               '<div class="who">' + esc(name) + (meeting ? ' · ' + turn + '/' + max : '') + '</div>' +
-              '<div class="bubble ' + cls + '"><span class="text">' + esc(item.reply) + '</span>' +
+              '<div class="bubble ' + info.cls + '"' + paint(info) + '><span class="text">' + esc(item.reply) + '</span>' +
               '<span class="stamp">' + esc(clock(item.replied_at || item.created_at)) + '</span></div>' +
             '</div>' +
           '</div>'
         );
       } else {
         html.push(
-          '<div class="msg ' + cls + '"><div class="avatar">' + SOURCE_EMOJI[item.source] + '</div>' +
+          '<div class="msg ' + info.cls + '"><div class="avatar"' + dot(info) + '>' + info.emoji + '</div>' +
             '<div class="bubble-col">' +
               '<div class="who">' + esc(name) + (meeting ? ' · ' + turn + '/' + max : '') + '</div>' +
-              '<div class="bubble ' + cls + ' typing"><i></i><i></i><i></i></div>' +
+              '<div class="bubble ' + info.cls + ' typing"' + paint(info) + '><i></i><i></i><i></i></div>' +
             '</div>' +
           '</div>'
         );
@@ -919,6 +1137,12 @@
   /* 시작                                                                */
   /* ------------------------------------------------------------------ */
   function boot() {
+    state.target = normalizeTarget(targetFromSource(store.get(TARGET_KEY) || "muse"));
+    state.roomTarget = normalizeTarget(targetFromSource(store.get(ROOM_TARGET_KEY) || "muse"));
+    state.participants = readParticipants();
+    renderTargets();
+    renderParticipantPills();
+    renderRoomTargets();
     renderComposer();
     if (store.get(SESSION_KEY)) {
       enterApp();
