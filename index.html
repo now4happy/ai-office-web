@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#FEE500" />
-<title>AI 비서실 · 피클AI × 메타 뮤즈</title>
+<title>AI 비서실 · 피클AI × 뮤즈1 × 뮤즈2</title>
 <style>
   :root{
     --bg:#F6F5F1;
@@ -18,6 +18,8 @@
     --pickle-ink:#0E3B2C;
     --muse:#E4DCFA;
     --muse-ink:#2C2150;
+    --muse2:#D8E7FB;
+    --muse2-ink:#123257;
     --shadow:0 1px 2px rgba(25,26,28,.05), 0 8px 24px rgba(25,26,28,.05);
     --radius:18px;
   }
@@ -117,6 +119,7 @@
   .chip .swatch{width:10px;height:10px;border-radius:50%;background:#D9D444}
   .chip[data-target="pickle"] .swatch{background:#63C79B}
   .chip[data-target="muse"] .swatch{background:#A996E8}
+  .chip[data-target="muse2"] .swatch{background:#6FA8E8}
   .chip.active{border-color:var(--ink);color:var(--ink);background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.03)}
 
   /* ---------- 지시 카드 ---------- */
@@ -127,6 +130,7 @@
   .tag.done{background:#E3F4EC;color:#14674A}
   .tag.muse{background:var(--muse);color:var(--muse-ink)}
   .tag.pickle{background:var(--pickle);color:var(--pickle-ink)}
+  .tag.muse2{background:var(--muse2);color:var(--muse2-ink)}
   .pc-body{font-size:13.5px;white-space:pre-wrap;word-break:break-word}
   .pc-reply{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:13.5px;white-space:pre-wrap;word-break:break-word}
   .pc-meta{font-size:11px;color:var(--muted);margin-left:auto;white-space:nowrap}
@@ -147,6 +151,7 @@
   }
   .msg.pickle .avatar{background:var(--pickle)}
   .msg.muse .avatar{background:var(--muse)}
+  .msg.muse2 .avatar{background:var(--muse2)}
   .bubble-col{max-width:min(84%, 520px);min-width:0}
   .who{font-size:11px;color:var(--muted);margin:0 0 4px 4px;font-weight:600}
   .msg.me .who{text-align:right;margin:0 4px 4px 0}
@@ -157,6 +162,7 @@
   .bubble.me{background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:5px;font-weight:500}
   .bubble.pickle{background:var(--pickle);color:var(--pickle-ink);border-bottom-left-radius:5px}
   .bubble.muse{background:var(--muse);color:var(--muse-ink);border-bottom-left-radius:5px}
+  .bubble.muse2{background:var(--muse2);color:var(--muse2-ink);border-bottom-left-radius:5px}
   .bubble .stamp{display:block;font-size:10.5px;opacity:.6;margin-top:6px}
   .typing{display:inline-flex;gap:4px;align-items:center;padding:12px 14px}
   .typing i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.35;animation:blink 1.2s infinite}
@@ -235,7 +241,7 @@
   <div class="login-card">
     <div class="logo">🏢</div>
     <h1>AI 비서실</h1>
-    <p>피클AI × 메타 뮤즈 · 자동 회의 콘솔</p>
+    <p>피클AI × 뮤즈1 × 뮤즈2 · 자동 회의 콘솔</p>
     <div id="gsiButton"></div>
     <div id="loginError" class="login-error" hidden></div>
     <div id="configNotice" hidden>
@@ -259,7 +265,7 @@
         <div class="mark">🏢</div>
         <div>
           <h1>AI 비서실</h1>
-          <p id="whoami">피클AI × 메타 뮤즈</p>
+          <p id="whoami">피클AI × 뮤즈1 × 뮤즈2</p>
         </div>
       </div>
       <div class="top-right">
@@ -280,8 +286,9 @@
       <div class="card">
         <div class="card-head"><h2>대상 선택</h2><span class="hint">1회 질문</span></div>
         <div class="chips" id="targetChips">
-          <button class="chip active" data-target="muse"><span class="swatch"></span>메타 뮤즈</button>
+          <button class="chip active" data-target="muse"><span class="swatch"></span>뮤즈1</button>
           <button class="chip" data-target="pickle"><span class="swatch"></span>피클AI</button>
+          <button class="chip" data-target="muse2"><span class="swatch"></span>뮤즈2</button>
         </div>
         <label class="field-label" for="instructionInput">지시 · 질문</label>
         <textarea id="instructionInput" maxlength="4000" rows="4" placeholder="예) 이번 주 겨울 라이딩 장비 예산 30만원으로 정리해 줘"></textarea>
@@ -327,8 +334,9 @@
         </div>
         <div class="composer-row">
           <select id="roomTarget" class="select" aria-label="대상 선택">
-            <option value="muse">메타 뮤즈</option>
+            <option value="muse">뮤즈1</option>
             <option value="pickle">피클AI</option>
+            <option value="muse2">뮤즈2</option>
           </select>
           <textarea id="roomInput" rows="1" maxlength="4000" placeholder="메시지를 입력하세요"></textarea>
           <button id="roomSend" class="primary send" aria-label="보내기">➤</button>
@@ -374,7 +382,7 @@
 
   const state = {
     tab: "instructions",
-    target: store.get(TARGET_KEY) === "pickle" ? "pickle" : "muse",
+    target: ["pickle", "muse2"].indexOf(store.get(TARGET_KEY)) >= 0 ? store.get(TARGET_KEY) : "muse",
     mode: store.get(MODE_KEY) === "meeting" ? "meeting" : "single",
     turns: [10, 30, 60].includes(Number(store.get(TURNS_KEY))) ? Number(store.get(TURNS_KEY)) : 30,
     pending: [],
@@ -471,7 +479,7 @@
     $("#loginView").hidden = true;
     $("#appView").hidden = false;
     const email = store.get(EMAIL_KEY) || "";
-    $("#whoami").textContent = email || "피클AI × 메타 뮤즈";
+    $("#whoami").textContent = email || "피클AI × 뮤즈1 × 뮤즈2";
     $("#whoami").title = email;
     setTab(state.tab, true);
     startTimers();
@@ -628,10 +636,10 @@
   /* ------------------------------------------------------------------ */
   /* 공통 표시                                                           */
   /* ------------------------------------------------------------------ */
-  const SOURCE_LABEL = { web: "메타 뮤즈", "agent-room": "메타 뮤즈", pickle: "피클AI" };
-  const SOURCE_CLASS = { web: "muse", "agent-room": "muse", pickle: "pickle" };
-  const SOURCE_EMOJI = { web: "🎭", "agent-room": "🎭", pickle: "🥒" };
-  const TARGET_SOURCE = { muse: "web", pickle: "pickle" };
+  const SOURCE_LABEL = { web: "뮤즈1", "agent-room": "뮤즈1", pickle: "피클AI", muse2: "뮤즈2" };
+  const SOURCE_CLASS = { web: "muse", "agent-room": "muse", pickle: "pickle", muse2: "muse2" };
+  const SOURCE_EMOJI = { web: "🎭", "agent-room": "🎭", pickle: "🥒", muse2: "💠" };
+  const TARGET_SOURCE = { muse: "web", pickle: "pickle", muse2: "muse2" };
 
   function agentName(source) { return SOURCE_LABEL[source] || "상대"; }
   function agentClass(source) { return SOURCE_CLASS[source] || "muse"; }
@@ -641,7 +649,7 @@
   /* ------------------------------------------------------------------ */
   $$("#targetChips .chip").forEach((chip) => {
     chip.addEventListener("click", () => {
-      state.target = chip.dataset.target === "pickle" ? "pickle" : "muse";
+      state.target = TARGET_SOURCE[chip.dataset.target] ? chip.dataset.target : "muse";
       store.set(TARGET_KEY, state.target);
       $$("#targetChips .chip").forEach((c) => c.classList.toggle("active", c === chip));
       renderInstructions();
@@ -777,7 +785,7 @@
     const meeting = state.mode === "meeting";
     sendMessage({
       message: message,
-      source: meeting ? "web" : TARGET_SOURCE[roomTarget.value === "pickle" ? "pickle" : "muse"],
+      source: meeting ? "web" : (TARGET_SOURCE[roomTarget.value] || "web"),
       meeting_turns: meeting ? state.turns : 1,
       button: $("#roomSend"),
       onDone: () => { roomInput.value = ""; roomInput.style.height = "auto"; }
@@ -800,7 +808,7 @@
         }
       });
       if (options.onDone) options.onDone();
-      toast(options.meeting_turns >= 2 ? "회의를 시작했습니다 (" + options.meeting_turns + "턴)" : agentName(options.source === "pickle" ? "pickle" : "web") + "에게 전달했습니다");
+      toast(options.meeting_turns >= 2 ? "회의를 시작했습니다 (" + options.meeting_turns + "턴)" : agentName(options.source) + "에게 전달했습니다");
       await refreshAll();
     } catch (error) {
       if (error instanceof AuthError) return handleAuthError();
@@ -829,11 +837,12 @@
       const cls = agentClass(item.source);
       const name = agentName(item.source);
 
+      const party = meeting && Array.isArray(item.participants) ? item.participants.length : 0;
       if (!meeting || turn === 1) {
         const text = meeting ? (item.topic || item.message) : item.message;
         html.push(
           '<div class="msg me"><div class="bubble-col">' +
-            '<div class="who">나' + (meeting ? ' · 🤝 자동 회의 ' + max + '턴' : '') + '</div>' +
+            '<div class="who">나' + (meeting ? ' · 🤝 자동 회의 ' + max + '턴' + (party > 1 ? ' · ' + party + '자' : '') : '') + '</div>' +
             '<div class="bubble me"><span class="text">' + esc(text) + '</span>' +
             '<span class="stamp">' + esc(clock(item.created_at)) + '</span></div>' +
           '</div></div>'
