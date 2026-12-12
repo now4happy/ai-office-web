@@ -4,6 +4,14 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#FEE500" />
+<meta name="color-scheme" content="light" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="AI 비서실" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <title>AI 비서실 · 피클AI × 뮤즈1 × 뮤즈2</title>
 <style>
   :root{
@@ -253,7 +261,7 @@
         </ol>
       </div>
     </div>
-    <div class="login-note">허용된 Google 계정만 들어올 수 있습니다.<br/>세션은 이 브라우저 탭에만 24시간 유지됩니다.</div>
+    <div class="login-note">허용된 Google 계정만 들어올 수 있습니다.<br/>세션은 이 브라우저 탭에만 24시간 유지됩니다.<br/>휴대폰에서는 <b>홈 화면에 추가</b>하면 앱처럼 열립니다.</div>
   </div>
 </div>
 
@@ -920,6 +928,16 @@
   }
 
   boot();
+})();
+</script>
+<script>
+/* 홈 화면 설치(PWA) 준비: 서비스 워커 등록. 실패해도 앱 동작에는 영향 없음. */
+(function () {
+  "use strict";
+  if (!("serviceWorker" in navigator)) return;
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(function () { /* 무시 */ });
+  });
 })();
 </script>
 </body>
