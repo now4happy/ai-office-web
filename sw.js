@@ -9,7 +9,7 @@
  */
 'use strict';
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'ai-office-shell-' + VERSION;
 const SHELL = [
   './',

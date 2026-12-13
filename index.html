@@ -215,6 +215,27 @@
   .relay-badge .stop-btn:hover{background:#FFF2F0;border-color:#D89B93}
   .relay-badge .stop-btn:disabled{opacity:.6}
   .meeting-end.stopped{color:#8E2A22}
+
+  /* 회의가 돌고 있을 때 입력창 위에 늘 뜨는 빨간 중지 버튼 */
+  .stop-bar{display:flex;flex-direction:column;gap:5px;margin-bottom:9px}
+  .stop-bar[hidden]{display:none}
+  .stop-bar-btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+    background:#EF4444;color:#fff;border:0;border-radius:14px;padding:14px 16px;
+    font-size:15px;font-weight:800;letter-spacing:.2px;line-height:1.2;
+    box-shadow:0 6px 18px rgba(239,68,68,.38);
+    animation:stopPulse 1.9s ease-in-out infinite;
+  }
+  .stop-bar-btn:hover{background:#DC2626}
+  .stop-bar-btn:active{transform:translateY(1px);background:#B91C1C}
+  .stop-bar-btn:disabled{opacity:.72;animation:none}
+  .stop-bar-btn .stop-ico{font-size:16px;line-height:1}
+  @keyframes stopPulse{
+    0%,100%{box-shadow:0 6px 18px rgba(239,68,68,.34),0 0 0 0 rgba(239,68,68,.42)}
+    55%{box-shadow:0 8px 26px rgba(239,68,68,.55),0 0 0 7px rgba(239,68,68,0)}
+  }
+  @media (prefers-reduced-motion:reduce){.stop-bar-btn{animation:none}}
+  .stop-bar-hint{margin:0;text-align:center;font-size:11.5px;color:#8E2A22;font-weight:600}
   .meeting-end{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11.5px;margin:2px 0}
   .meeting-end:before,.meeting-end:after{content:"";height:1px;background:var(--line);flex:1}
 
@@ -357,6 +378,13 @@
       <div id="feed" class="feed"><div class="feed-empty">아직 대화가 없습니다.<br/>아래에서 1회 질문을 보내거나 자동 회의를 시작해 보세요.</div></div>
 
       <div class="composer">
+        <!-- 어느 모드(1회 질문/자동 회의)에서든, 회의가 돌고 있으면 늘 보이는 빨간 중지 버튼 -->
+        <div class="stop-bar" id="globalStopBar" hidden>
+          <button id="globalStopBtn" class="stop-bar-btn" type="button" aria-label="진행 중인 모든 회의 중지">
+            <span class="stop-ico" aria-hidden="true">⏹</span> 진행 중인 회의 중지
+          </button>
+          <p class="stop-bar-hint" id="globalStopHint">회의가 진행 중입니다 · 입력창에 “중지”라고 써도 멈춰요</p>
+        </div>
         <div class="composer-modes">
           <div class="segmented" role="group" aria-label="질문 방식">
             <button class="seg active" data-mode="single">💬 1회 질문</button>
@@ -440,6 +468,7 @@
     items: [],
     acked: new Set(JSON.parse(store.get(ACK_KEY) || "[]")),
     feedAt: 0,
+    activeMeetings: 0,
     instrAt: 0,
     presenceAt: 0,
     presenceKnown: false,
@@ -678,6 +707,7 @@
       const body = await api("/api/agent-chat/feed?limit=100");
       const beforeTarget = state.target;
       state.items = body.items || [];
+      state.activeMeetings = Number(body.active_meetings_count || 0);
       applyPresence(body.connected_sources);
       state.feedAt = Date.now();
       refreshPresence();
@@ -1192,6 +1222,13 @@
   function sendFromRoom() {
     const message = roomInput.value.trim();
     if (!message) return toast("보낼 메시지를 입력해 주세요.", true);
+    /* '중지'·'그만'·'멈춰'·'끝'·'stop'은 메시지가 아니라 중지 명령이다. */
+    if (isStopWord(message)) {
+      roomInput.value = "";
+      roomInput.style.height = "auto";
+      stopAllMeetings(null, "회의를 중지했습니다");
+      return;
+    }
     const meeting = state.mode === "meeting";
     const picked = selectedParticipants();
     if (meeting && picked.length < 2) return toast("연결된 비서가 2명 이상 필요합니다.", true);
@@ -1242,6 +1279,7 @@
     const feed = $("#feed");
     const items = state.items;
     $("#roomSync").textContent = state.feedAt ? clock(new Date(state.feedAt).toISOString()) + " 동기화" : "동기화 대기 중";
+    updateGlobalStop();
 
     if (!items.length) {
       feed.innerHTML = '<div class="feed-empty">아직 대화가 없습니다.<br/>아래에서 1회 질문을 보내거나 자동 회의를 시작해 보세요.</div>';
@@ -1331,6 +1369,69 @@
       ackVisible(pendingIds);
     }
   }
+
+  /* ------------------------------------------------------------------ */
+  /* 모든 회의 중지 (빨간 버튼 · '중지' 명령)                              */
+  /* ------------------------------------------------------------------ */
+  /* 입력창에 이 말만 보내면 메시지가 아니라 중지 명령으로 처리한다. */
+  const STOP_WORD = /^(중지|그만|멈춰|끝|stop)$/i;
+
+  function isStopWord(text) {
+    return STOP_WORD.test(String(text || "").trim().replace(/[\s.!?~ㅋㅎ]+$/i, ""));
+  }
+
+  /* 피드에서 지금 대기 중인(진행 중인) 회의 id 목록 */
+  function activeMeetingIds() {
+    const ids = [];
+    (state.items || []).forEach((item) => {
+      if (item.meeting_id && item.status === "pending" && !item.stopped && ids.indexOf(item.meeting_id) === -1) {
+        ids.push(item.meeting_id);
+      }
+    });
+    return ids;
+  }
+
+  function updateGlobalStop() {
+    const bar = $("#globalStopBar");
+    if (!bar) return;
+    const count = Math.max(activeMeetingIds().length, Number(state.activeMeetings || 0));
+    const show = count > 0;
+    if (bar.hidden === !show) return;
+    bar.hidden = !show;
+    const hint = $("#globalStopHint");
+    if (hint && show) {
+      hint.textContent = (count > 1 ? count + "개 회의가" : "회의가") +
+        " 진행 중입니다 · 입력창에 “중지”라고 써도 멈춰요";
+    }
+  }
+
+  let stopAllBusy = false;
+  async function stopAllMeetings(button, successText) {
+    if (stopAllBusy) return false;
+    stopAllBusy = true;
+    const label = button ? button.innerHTML : "";
+    if (button) { button.disabled = true; button.innerHTML = '<span class="stop-ico">⏹</span> 중지하는 중…'; }
+    try {
+      const body = await api("/api/agent-chat/meetings/stop-all", { method: "POST" });
+      const turns = Number((body && body.stopped_turns) || 0);
+      toast(successText || (turns > 0
+        ? "진행 중인 모든 회의를 중지했습니다"
+        : "지금 중지할 회의가 없습니다"));
+      state.activeMeetings = 0;
+      await refreshAll();
+      return true;
+    } catch (error) {
+      if (error instanceof AuthError) { handleAuthError(); return false; }
+      toast(error.message || String(error), true);
+      return false;
+    } finally {
+      stopAllBusy = false;
+      if (button) { button.disabled = false; button.innerHTML = label; }
+      updateGlobalStop();
+    }
+  }
+
+  $("#globalStopBtn").addEventListener("click", () => stopAllMeetings($("#globalStopBtn")));
 
   /* 막힌 회의 중지: 대기 중인 턴을 닫고 다음 턴이 생기지 않게 한다. */
   async function stopMeeting(meetingId, button) {
