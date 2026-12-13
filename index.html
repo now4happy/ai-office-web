@@ -181,6 +181,7 @@
   .toast.err{background:var(--err);color:#fff}
 
   html[data-host="miniapp"] #loginView{display:none !important}
+  html[data-host="miniapp"] #logoutBtn{display:none !important}
   html[data-host="miniapp"] .wrap{padding-top:0}
   @media (min-width:720px){
     .status-strip{flex-wrap:wrap;overflow:visible}
@@ -1105,6 +1106,7 @@ async function boot() {
         load.rounds.slice().reverse().forEach(function (round) {
           const rec = roundRecord(round);
           S.rounds.set(round.id, rec);
+          renderRound(rec);
         });
       }
     } catch (e) { /* 백엔드가 아직이면 아래에서 다시 */ }
