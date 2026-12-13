@@ -132,6 +132,17 @@
   .chip.add,.pill.add{border-style:dashed;color:var(--muted);font-weight:700}
   .chip.add:hover,.pill.add:hover{border-color:#CFC7B4;color:var(--ink)}
 
+  /* ---------- 연결 상태 ---------- */
+  .chip .live{width:7px;height:7px;border-radius:50%;background:#22A06B;box-shadow:0 0 0 2px #E3F4EC;margin-left:1px}
+  .chip .live[data-off]{background:#C9C4B4;box-shadow:none}
+  .chip.off{opacity:.55;border-style:dashed}
+  .chip.toggle{border-style:dotted;font-size:12.5px;padding:8px 12px;font-weight:600}
+  .chips-note{flex:0 0 100%;font-size:12px;color:#6B5A00;background:#FFF4C2;border-radius:12px;padding:8px 10px}
+  .pill.off{opacity:.55}
+  .pill .offtag{font-size:10px;font-weight:600;color:var(--muted)}
+  .hint.warn{color:#B3261E;font-weight:700}
+  .hint.ok{color:#157A52;font-weight:700}
+
   /* ---------- 회의 참가자 ---------- */
   .participants-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
   .participants-row .hint{flex:0 0 auto;margin:0}
@@ -300,7 +311,7 @@
     <!-- 비서실 지시 -->
     <section id="panel-instructions" class="panel" role="tabpanel">
       <div class="card">
-        <div class="card-head"><h2>대상 선택</h2><span class="hint">1회 질문</span></div>
+        <div class="card-head"><h2>대상 선택</h2><span class="hint" id="targetHint">연결 확인 중…</span></div>
         <div class="chips" id="targetChips"></div>
         <label class="field-label" for="instructionInput">지시 · 질문</label>
         <textarea id="instructionInput" maxlength="4000" rows="4" placeholder="예) 이번 주 겨울 라이딩 장비 예산 30만원으로 정리해 줘"></textarea>
@@ -346,6 +357,7 @@
         </div>
         <div class="participants-row" id="participantRow" hidden>
           <span class="hint">참가자 <b id="participantCount">3</b>명</span>
+          <span class="hint warn" id="participantWarn" hidden>연결된 비서 2명 이상 필요</span>
           <div class="pills wrap" id="participantPills"></div>
         </div>
         <div class="composer-row">
@@ -386,6 +398,7 @@
   const MUSE_KEY = "aio.museList";
   const PICKLE_KEY = "aio.pickleList";
   const PARTICIPANTS_KEY = "aio.participants";
+  const OFFLINE_KEY = "aio.showOffline";
   const MUSE_MAX = 99;
 
   const store = {
@@ -415,6 +428,10 @@
     acked: new Set(JSON.parse(store.get(ACK_KEY) || "[]")),
     feedAt: 0,
     instrAt: 0,
+    presenceAt: 0,
+    presenceKnown: false,
+    connected: {},
+    showOffline: saved.get(OFFLINE_KEY) === "1",
     busy: false,
     timers: { instr: null, feed: null }
   };
@@ -646,16 +663,27 @@
   async function syncFeed() {
     try {
       const body = await api("/api/agent-chat/feed?limit=100");
+      const beforeTarget = state.target;
       state.items = body.items || [];
+      applyPresence(body.connected_sources);
       state.feedAt = Date.now();
+      refreshPresence();
       renderRoom();
       renderInstructionReplies();
+      if (state.target !== beforeTarget) renderInstructions();
       setConn("ok", "연결됨");
     } catch (error) {
       if (error instanceof AuthError) return handleAuthError();
       setConn("err", "연결 끊김");
       if (error instanceof LimitError) toast(error.message, true);
     }
+  }
+
+  function refreshPresence() {
+    renderTargets();
+    renderParticipantPills();
+    renderRoomTargets();
+    renderComposer();
   }
 
   /* ------------------------------------------------------------------ */
@@ -708,10 +736,61 @@
     return ids;
   }
 
+  /* 화면에 보이는 대상 = 저장된 목록 + 지금 연결된 비서(다른 폰에서 새로 폴링한 경우) */
+  function visibleTargets() {
+    const ids = availableTargets();
+    if (!state.presenceKnown) return ids;
+    Object.keys(state.connected).forEach((source) => {
+      const row = state.connected[source];
+      if (!row || !row.connected) return;
+      const id = targetFromSource(source);
+      if (ids.indexOf(id) < 0) ids.push(id);
+    });
+    return ids;
+  }
+
   function targetSource(id) { return id === "muse" ? "web" : String(id || "muse"); }
   function targetFromSource(source) {
     const value = String(source || "");
     return value === "web" || value === "agent-room" ? "muse" : value;
+  }
+
+  /* 뮤즈1은 web · agent-room 두 이름을 쓰므로 하나로 묶어서 본다. */
+  function canonSource(source) {
+    const value = String(source || "").trim();
+    return value === "web" ? "agent-room" : value;
+  }
+
+  /* 릴레이의 connected_sources를 받아 둔다. 구버전 릴레이(필드 없음)면 예전처럼 모두 허용. */
+  function applyPresence(list) {
+    if (!Array.isArray(list)) { state.presenceKnown = false; return; }
+    const map = {};
+    list.forEach((row) => {
+      if (row && row.source) map[canonSource(row.source)] = row;
+    });
+    state.connected = map;
+    state.presenceKnown = true;
+    state.presenceAt = Date.now();
+  }
+
+  function presenceOf(source) {
+    return state.connected[canonSource(source)] || null;
+  }
+
+  function isConnected(id) {
+    if (!state.presenceKnown) return true;
+    const row = presenceOf(targetSource(id));
+    return Boolean(row && row.connected);
+  }
+
+  function liveIds() {
+    return visibleTargets().filter(isConnected);
+  }
+
+  function presenceLabel(source) {
+    const row = presenceOf(source);
+    if (!row || !row.last_seen_at) return "아직 신호 없음";
+    return relTime(row.last_seen_at) + " 신호";
   }
 
   function sourceNumber(source) {
@@ -751,17 +830,25 @@
   function dot(info) { return ' style="background:' + info.bg + '"'; }
 
   function normalizeTarget(id) {
-    return availableTargets().indexOf(id) >= 0 ? id : "muse";
+    const ids = visibleTargets();
+    if (ids.indexOf(id) >= 0) return id;
+    const live = ids.filter(isConnected);
+    return live.length ? live[0] : (ids[0] || "muse");
   }
 
   function orderedParticipants() {
-    const ids = availableTargets();
+    const ids = visibleTargets();
     return ids.filter((id) => state.participants.indexOf(id) >= 0);
+  }
+
+  /* 회의에 실제로 보낼 참가자 = 고른 사람 중 지금 연결된 비서만 */
+  function selectedParticipants() {
+    return orderedParticipants().filter(isConnected);
   }
 
   function saveParticipants() {
     saved.set(PARTICIPANTS_KEY, JSON.stringify(state.participants));
-    const count = orderedParticipants().length;
+    const count = selectedParticipants().length;
     const badge = $("#participantCount");
     if (badge) badge.textContent = String(count);
   }
@@ -788,30 +875,80 @@
     renderParticipantPills();
     renderRoomTargets();
     renderComposer();
-    toast(agentName(targetSource(id)) + "를 추가했습니다 · 회의 참가자에 포함");
+    toast(agentName(targetSource(id)) + "를 추가했습니다" + (isConnected(id) ? " · 연결됨" : " · 연결되면 대상에 나타나요"));
   }
 
   /* ------------------------------------------------------------------ */
   /* 비서실 지시                                                         */
   /* ------------------------------------------------------------------ */
+  function chipHtml(id, connected) {
+    const info = agentInfo(targetSource(id));
+    const active = id === state.target && connected;
+    const known = state.presenceKnown;
+    const title = connected
+      ? (known ? "연결됨 · " + presenceLabel(targetSource(id)) : "연결 확인 중")
+      : "미연결 · 지금 선택할 수 없어요";
+    return '<button class="chip' + (active ? " active" : "") + (connected ? "" : " off") + '"' +
+      ' data-target="' + esc(id) + '"' + (connected ? "" : ' aria-disabled="true"') + ' title="' + esc(title) + '">' +
+      '<span class="swatch"' + dot(info) + '></span>' + esc(info.name) +
+      '<span class="live"' + (connected && known ? "" : ' data-off="1"') + '></span>' +
+    '</button>';
+  }
+
   function renderTargets() {
     const host = $("#targetChips");
     if (!host) return;
-    const ids = availableTargets();
-    state.target = normalizeTarget(state.target);
-    host.innerHTML = ids.map((id) => {
-      const info = agentInfo(targetSource(id));
-      return '<button class="chip' + (id === state.target ? " active" : "") + '" data-target="' + esc(id) + '">' +
-        '<span class="swatch"' + dot(info) + '></span>' + esc(info.name) + "</button>";
-    }).join("") +
-      '<button class="chip add" data-add="muse">+ 뮤즈</button>' +
-      '<button class="chip add" data-add="pickle">+ 피클</button>';
+    const ids = visibleTargets();
+    const live = ids.filter(isConnected);
+    const offline = ids.filter((id) => !isConnected(id));
+
+    /* 고른 대상이 미연결이면 연결된 비서로 옮긴다. */
+    if (live.length && !isConnected(state.target)) {
+      state.target = live[0];
+      store.set(TARGET_KEY, state.target);
+    } else {
+      state.target = normalizeTarget(state.target);
+    }
+
+    const html = [];
+    if (!live.length) {
+      html.push('<div class="chips-note">아직 신호가 들어온 비서가 없어요 (최대 5분 내 자동 연결)</div>');
+    }
+    live.forEach((id) => html.push(chipHtml(id, true)));
+    if (offline.length && live.length) {
+      html.push('<button class="chip toggle" data-toggle-offline="1">' +
+        (state.showOffline ? "미연결 숨기기" : "미연결 " + offline.length + "개 보기") + '</button>');
+    }
+    if (offline.length && (!live.length || state.showOffline)) {
+      offline.forEach((id) => html.push(chipHtml(id, false)));
+    }
+    html.push('<button class="chip add" data-add="muse">+ 뮤즈</button>');
+    html.push('<button class="chip add" data-add="pickle">+ 피클</button>');
+    host.innerHTML = html.join("");
+
+    const hint = $("#targetHint");
+    if (hint) {
+      if (!state.presenceKnown) hint.textContent = "연결 확인 중…";
+      else if (!live.length) hint.textContent = "연결된 비서 없음";
+      else hint.textContent = "연결 " + live.length + "명";
+      hint.className = "hint" + (live.length ? " ok" : "");
+      hint.title = state.presenceAt ? clock(new Date(state.presenceAt).toISOString()) + " 확인" : "";
+    }
   }
 
   $("#targetChips").addEventListener("click", (event) => {
     const chip = event.target.closest(".chip");
     if (!chip) return;
     if (chip.dataset.add) return addNumbered(chip.dataset.add);
+    if (chip.dataset.toggleOffline) {
+      state.showOffline = !state.showOffline;
+      saved.set(OFFLINE_KEY, state.showOffline ? "1" : "0");
+      renderTargets();
+      return;
+    }
+    if (!isConnected(chip.dataset.target)) {
+      return toast(agentName(targetSource(chip.dataset.target)) + "는 지금 연결되어 있지 않아요", true);
+    }
     state.target = normalizeTarget(chip.dataset.target);
     store.set(TARGET_KEY, state.target);
     renderTargets();
@@ -823,20 +960,26 @@
   function renderParticipantPills() {
     const host = $("#participantPills");
     if (!host) return;
-    const ids = availableTargets();
+    const ids = visibleTargets();
     state.participants = orderedParticipants();
-    if (state.participants.length < 2) {
+    if (!state.participants.length) {
       state.participants = ["muse", "pickle", "muse2"].filter((id) => ids.indexOf(id) >= 0);
     }
     host.innerHTML = ids.map((id) => {
       const info = agentInfo(targetSource(id));
-      const active = state.participants.indexOf(id) >= 0;
-      return '<button class="pill' + (active ? " active" : "") + '" data-participant="' + esc(id) + '">' +
-        '<span class="pdot"' + dot(info) + '></span>' + esc(info.name) + "</button>";
+      const connected = isConnected(id);
+      const active = connected && state.participants.indexOf(id) >= 0;
+      return '<button class="pill' + (active ? " active" : "") + (connected ? "" : " off") + '"' +
+        ' data-participant="' + esc(id) + '"' + (connected ? "" : ' aria-disabled="true"') +
+        ' title="' + esc(connected ? "연결됨 · " + presenceLabel(targetSource(id)) : "미연결") + '">' +
+        '<span class="pdot"' + dot(info) + '></span>' + esc(info.name) +
+        (connected ? "" : ' <span class="offtag">미연결</span>') + "</button>";
     }).join("") +
       '<button class="pill add" data-add="muse">+ 뮤즈</button>' +
       '<button class="pill add" data-add="pickle">+ 피클</button>';
     saveParticipants();
+    const warn = $("#participantWarn");
+    if (warn) warn.hidden = selectedParticipants().length >= 2;
   }
 
   $("#participantPills").addEventListener("click", (event) => {
@@ -844,9 +987,12 @@
     if (!pill) return;
     if (pill.dataset.add) return addNumbered(pill.dataset.add);
     const id = pill.dataset.participant;
+    if (!isConnected(id)) {
+      return toast(agentName(targetSource(id)) + "는 지금 연결되어 있지 않아요", true);
+    }
     const at = state.participants.indexOf(id);
     if (at >= 0) {
-      if (state.participants.length <= 2) return toast("회의에는 2명 이상 필요합니다.", true);
+      if (selectedParticipants().length <= 2) return toast("회의에는 연결된 비서가 2명 이상 필요합니다.", true);
       state.participants.splice(at, 1);
     } else {
       state.participants.push(id);
@@ -865,6 +1011,7 @@
   $("#sendInstruction").addEventListener("click", () => {
     const message = instructionInput.value.trim();
     if (!message) return toast("보낼 지시를 입력해 주세요.", true);
+    if (!isConnected(state.target)) return toast("연결된 비서를 선택해 주세요.", true);
     sendMessage({
       message: message,
       source: targetSource(state.target),
@@ -967,13 +1114,36 @@
   });
 
   function renderRoomTargets() {
-    const ids = availableTargets();
+    const ids = visibleTargets();
+    const live = ids.filter(isConnected);
+    if (live.length && !isConnected(state.roomTarget)) state.roomTarget = live[0];
     state.roomTarget = normalizeTarget(state.roomTarget);
     roomTarget.innerHTML = ids.map((id) => {
       const info = agentInfo(targetSource(id));
-      return '<option value="' + esc(id) + '"' + (id === state.roomTarget ? " selected" : "") + '>' +
-        esc(info.name) + "</option>";
+      const connected = isConnected(id);
+      return '<option value="' + esc(id) + '"' + (id === state.roomTarget ? " selected" : "") +
+        (connected ? "" : " disabled") + '>' +
+        (connected ? "● " : "○ ") + esc(info.name) + (connected ? "" : " (미연결)") + "</option>";
     }).join("");
+  }
+
+  /* 보내기 버튼: 연결된 비서가 없거나 회의 인원이 모자라면 막는다. */
+  function updateSendState() {
+    const meeting = state.mode === "meeting";
+    const live = liveIds();
+    const enough = meeting ? selectedParticipants().length >= 2 : live.length > 0;
+    const roomSend = $("#roomSend");
+    if (roomSend) {
+      roomSend.disabled = !enough || state.busy;
+      roomSend.title = enough ? "" : (meeting ? "연결된 비서 2명 이상 필요" : "연결된 비서 없음");
+    }
+    const sendInstr = $("#sendInstruction");
+    if (sendInstr) {
+      sendInstr.disabled = live.length === 0 || state.busy;
+      sendInstr.title = live.length ? "" : "연결된 비서가 없어요";
+    }
+    const warn = $("#participantWarn");
+    if (warn) warn.hidden = !meeting || enough;
   }
 
   function renderComposer() {
@@ -990,6 +1160,7 @@
       renderParticipantPills();
       saveParticipants();
     }
+    updateSendState();
   }
 
   roomTarget.addEventListener("change", () => {
@@ -1002,8 +1173,9 @@
     const message = roomInput.value.trim();
     if (!message) return toast("보낼 메시지를 입력해 주세요.", true);
     const meeting = state.mode === "meeting";
-    const picked = orderedParticipants();
-    if (meeting && picked.length < 2) return toast("회의 참가자를 2명 이상 선택해 주세요.", true);
+    const picked = selectedParticipants();
+    if (meeting && picked.length < 2) return toast("연결된 비서가 2명 이상 필요합니다.", true);
+    if (!meeting && !isConnected(state.roomTarget)) return toast("연결된 비서를 선택해 주세요.", true);
     sendMessage({
       message: message,
       source: meeting ? "web" : targetSource(state.roomTarget),
@@ -1041,7 +1213,8 @@
       toast(error.message || String(error), true);
     } finally {
       state.busy = false;
-      if (button) { button.disabled = false; button.innerHTML = label; }
+      if (button) { button.innerHTML = label; }
+      updateSendState();
     }
   }
 
