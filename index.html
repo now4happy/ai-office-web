@@ -133,12 +133,18 @@
   .chip.add:hover,.pill.add:hover{border-color:#CFC7B4;color:var(--ink)}
 
   /* ---------- 연결 상태 ---------- */
-  .chip .live{width:7px;height:7px;border-radius:50%;background:#22A06B;box-shadow:0 0 0 2px #E3F4EC;margin-left:1px}
+  .chip .live{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px #DCFCE7;margin-left:1px}
   .chip .live[data-off]{background:#C9C4B4;box-shadow:none}
+  .chip.live{border-color:#A7E8BF;background:#F6FEF9;color:#14532D}
+  .chip.live.active{border-color:var(--ink);background:#fff;color:var(--ink)}
   .chip.off{opacity:.55;border-style:dashed}
   .chip.toggle{border-style:dotted;font-size:12.5px;padding:8px 12px;font-weight:600}
   .chips-note{flex:0 0 100%;font-size:12px;color:#6B5A00;background:#FFF4C2;border-radius:12px;padding:8px 10px}
-  .pill.off{opacity:.55}
+  .pill.off{opacity:.55;border-style:dashed}
+  .pill.live{border-color:#8FE3AE;background:#F5FEF8;color:#14532D}
+  .pill.live.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .pill .live-dot{width:7px;height:7px;border-radius:50%;display:inline-block;background:#22c55e;box-shadow:0 0 0 2px #DCFCE7;margin-left:5px;vertical-align:middle}
+  .pill.live.active .live-dot{background:#14532D;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
   .pill .offtag{font-size:10px;font-weight:600;color:var(--muted)}
   .hint.warn{color:#B3261E;font-weight:700}
   .hint.ok{color:#157A52;font-weight:700}
@@ -202,6 +208,13 @@
     background:#EFECE3;border-radius:999px;padding:6px 12px;margin:2px auto;max-width:100%;width:fit-content;text-align:center;
   }
   .relay-badge b{font-weight:700;color:#4D4838}
+  .relay-badge .stop-btn{
+    border:1px solid #E7BDB7;background:#fff;color:#8E2A22;font-size:10.5px;font-weight:700;
+    border-radius:999px;padding:3px 9px;margin-left:2px;line-height:1.2;white-space:nowrap;
+  }
+  .relay-badge .stop-btn:hover{background:#FFF2F0;border-color:#D89B93}
+  .relay-badge .stop-btn:disabled{opacity:.6}
+  .meeting-end.stopped{color:#8E2A22}
   .meeting-end{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11.5px;margin:2px 0}
   .meeting-end:before,.meeting-end:after{content:"";height:1px;background:var(--line);flex:1}
 
@@ -893,7 +906,7 @@
     const title = connected
       ? (known ? "연결됨 · " + presenceLabel(targetSource(id)) : "연결 확인 중")
       : "미연결 · 지금 선택할 수 없어요";
-    return '<button class="chip' + (active ? " active" : "") + (connected ? "" : " off") + '"' +
+    return '<button class="chip' + (active ? " active" : "") + (connected && known ? " live" : "") + (connected ? "" : " off") + '"' +
       ' data-target="' + esc(id) + '"' + (connected ? "" : ' aria-disabled="true"') + ' title="' + esc(title) + '">' +
       '<span class="swatch"' + dot(info) + '></span>' + esc(info.name) +
       '<span class="live"' + (connected && known ? "" : ' data-off="1"') + '></span>' +
@@ -973,12 +986,14 @@
     host.innerHTML = ids.map((id) => {
       const info = agentInfo(targetSource(id));
       const connected = isConnected(id);
+      const live = connected && state.presenceKnown;
       const active = connected && state.participants.indexOf(id) >= 0;
-      return '<button class="pill' + (active ? " active" : "") + (connected ? "" : " off") + '"' +
+      /* 연결된 비서는 초록 점과 초록 테두리로 바로 구분된다(미연결은 회색·점선). */
+      return '<button class="pill' + (active ? " active" : "") + (live ? " live" : "") + (connected ? "" : " off") + '"' +
         ' data-participant="' + esc(id) + '"' + (connected ? "" : ' aria-disabled="true"') +
         ' title="' + esc(connected ? "연결됨 · " + presenceLabel(targetSource(id)) : "미연결") + '">' +
         '<span class="pdot"' + dot(info) + '></span>' + esc(info.name) +
-        (connected ? "" : ' <span class="offtag">미연결</span>') + "</button>";
+        (live ? '<span class="live-dot" aria-label="연결됨"></span>' : (connected ? "" : ' <span class="offtag">미연결</span>')) + "</button>";
     }).join("") +
       '<button class="pill add" data-add="muse">+ 뮤즈</button>' +
       '<button class="pill add" data-add="pickle">+ 피클</button>';
@@ -1251,14 +1266,29 @@
             '<span class="stamp">' + esc(clock(item.created_at)) + '</span></div>' +
           '</div></div>'
         );
+        /* 1턴이 아직 대기 중이면 여기도 중지할 수 있어야 한다. */
+        if (meeting && item.status === "pending" && !item.stopped) {
+          html.push(
+            '<div class="relay-badge">🤝 회의 <b>1/' + max + '</b> · ' + esc(name) + '에게 전달 중…' +
+            ' <button class="stop-btn" type="button" data-stop-meeting="' + esc(item.meeting_id) + '"' +
+            ' title="이 회의를 멈춥니다 — 다음 턴이 생기지 않아요">⏹ 중지</button></div>'
+          );
+        }
       } else {
+        const passText = item.stopped ? "중지됨 ⏹" : item.status === "done" ? "완료 ✓" : "중…";
+        const canStop = Boolean(item.meeting_id) && item.status === "pending" && !item.stopped;
         html.push(
           '<div class="relay-badge">🤝 회의 <b>' + turn + '/' + max + '</b> · ' + esc(name) + '에게 전달 ' +
-          (item.status === "done" ? "완료 ✓" : "중…") + '</div>'
+          passText +
+          (canStop
+            ? ' <button class="stop-btn" type="button" data-stop-meeting="' + esc(item.meeting_id) + '"' +
+              ' title="이 회의를 멈춥니다 — 다음 턴이 생기지 않아요">⏹ 중지</button>'
+            : '') +
+          '</div>'
         );
       }
 
-      if (item.reply) {
+      if (!item.stopped && item.reply) {
         html.push(
           '<div class="msg ' + info.cls + '"><div class="avatar"' + dot(info) + '>' + info.emoji + '</div>' +
             '<div class="bubble-col">' +
@@ -1268,6 +1298,8 @@
             '</div>' +
           '</div>'
         );
+      } else if (item.stopped) {
+        /* 사용자가 멈춘 턴: AI 답변 대신 중지 표시만 남긴다. */
       } else {
         html.push(
           '<div class="msg ' + info.cls + '"><div class="avatar"' + dot(info) + '>' + info.emoji + '</div>' +
@@ -1282,7 +1314,10 @@
       const next = items[index + 1];
       const nextInMeeting = Boolean(next && next.meeting_id === item.meeting_id);
       const endsMeeting = meeting && turn === max && item.status === "done" && !nextInMeeting;
-      if (endsMeeting) {
+      const stopEndsMeeting = meeting && item.stopped && item.status === "done" && !nextInMeeting;
+      if (stopEndsMeeting) {
+        html.push('<div class="meeting-end stopped">회의 중지됨 · ' + turn + '/' + max + '</div>');
+      } else if (endsMeeting) {
         html.push('<div class="meeting-end">회의 종료 · ' + max + '/' + max + '</div>');
       }
     });
@@ -1296,6 +1331,31 @@
       ackVisible(pendingIds);
     }
   }
+
+  /* 막힌 회의 중지: 대기 중인 턴을 닫고 다음 턴이 생기지 않게 한다. */
+  async function stopMeeting(meetingId, button) {
+    if (!meetingId || state.busy) return;
+    state.busy = true;
+    if (button) { button.disabled = true; button.textContent = "중지 중…"; }
+    try {
+      await api("/api/agent-chat/meeting/" + encodeURIComponent(meetingId) + "/stop", { method: "POST" });
+      toast("회의를 중지했습니다");
+      await refreshAll();
+    } catch (error) {
+      if (error instanceof AuthError) return handleAuthError();
+      toast(error.message || String(error), true);
+      if (button) { button.disabled = false; button.textContent = "⏹ 중지"; }
+    } finally {
+      state.busy = false;
+      updateSendState();
+    }
+  }
+
+  $("#feed").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-stop-meeting]");
+    if (!button) return;
+    stopMeeting(button.dataset.stopMeeting, button);
+  });
 
   /* 정리 · 되돌리기 (이 화면에서만) */
   $("#tidyBtn").addEventListener("click", () => {
