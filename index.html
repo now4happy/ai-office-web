@@ -102,8 +102,8 @@
   .empty b{color:var(--ink)}
 
   .round{display:flex;flex-direction:column;gap:10px}
-  .ask{background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:var(--r-md);padding:11px 13px;align-self:flex-end;max-width:92%}
-  .ask p{margin:0;white-space:pre-wrap;word-break:break-word;font-size:14px}
+  .ask{background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:var(--r-md);padding:11px 13px;align-self:flex-end;max-width:92%;min-width:0}
+  .ask p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-size:14px}
   .ask .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;font-size:11px;color:var(--muted)}
   .mention{background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-size:10.5px;color:var(--ink)}
 
