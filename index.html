@@ -707,13 +707,15 @@
   const MUSE_EMOJI = ["🎭", "💠", "✨", "🔸", "🌿", "🎼", "🫧", "🪶", "🔹", "🌙"];
   const PICKLE_COLORS = [
     { bg: "#CFEFE0", ink: "#0E3B2C" }, // 피클AI
-    { bg: "#FBE4C9", ink: "#5A3410" }, // 어머니 피클(pickle2) · 따뜻한 살구빛
+    { bg: "#DCF3E7", ink: "#12452F" }, // 피클2
     { bg: "#C6EBDB", ink: "#0B3A29" }, // 피클3
     { bg: "#E6F6EE", ink: "#174E37" }  // 피클4
   ];
-  const PICKLE_EMOJI = ["🥒", "🌻", "🫒", "🌱"];
-  /* source별 고정 이름. 여기에 없는 피클N은 "피클N"으로 표시한다. */
-  const PICKLE_NAMES = { pickle2: "어머니 피클" };
+  const PICKLE_EMOJI = ["🥒", "🥬", "🫒", "🌱"];
+  /* 번호 대신 글자로 부르는 소스. 어머니 피클은 다른 피클과 색·아이콘을 달리한다. */
+  const PICKLE_STYLES = {
+    pickleM: { name: "어머니 피클", emoji: "🌻", bg: "#FBE4C9", ink: "#5A3410" }
+  };
 
   function readNumbers(key, defaults) {
     let extra = [];
@@ -806,11 +808,12 @@
     const id = targetFromSource(source);
     const number = sourceNumber(id);
     if (id.indexOf("pickle") === 0) {
+      const fixed = PICKLE_STYLES[id];
       const index = Math.max(0, number - 1) % PICKLE_COLORS.length;
-      const color = PICKLE_COLORS[index];
+      const color = fixed || PICKLE_COLORS[index];
       return {
-        name: PICKLE_NAMES[id] || (number >= 2 ? "피클" + number : "피클AI"),
-        emoji: PICKLE_EMOJI[index],
+        name: (fixed && fixed.name) || (number >= 2 ? "피클" + number : "피클AI"),
+        emoji: (fixed && fixed.emoji) || PICKLE_EMOJI[index],
         cls: "pickle",
         bg: color.bg,
         ink: color.ink
