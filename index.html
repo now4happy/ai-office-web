@@ -1275,6 +1275,16 @@
     }
   }
 
+  /* 회의 중지로 취소된 턴인지 판단한다.
+     이미 답이 달린 지난 턴은 stopped 표시가 붙어 있어도 취소가 아니다(답변을 그대로 보여 준다). */
+  const STOPPED_REPLY = "(회의가 사용자에 의해 중지되었습니다)";
+  function isCanceledTurn(item) {
+    if (!item) return false;
+    if (item.canceled) return true;
+    if (item.reply === STOPPED_REPLY) return true;
+    return Boolean(item.stopped) && !item.reply;
+  }
+
   function renderRoom() {
     const feed = $("#feed");
     const items = state.items;
@@ -1305,7 +1315,7 @@
           '</div></div>'
         );
         /* 1턴이 아직 대기 중이면 여기도 중지할 수 있어야 한다. */
-        if (meeting && item.status === "pending" && !item.stopped) {
+        if (meeting && item.status === "pending" && !item.stopped && !isCanceledTurn(item)) {
           html.push(
             '<div class="relay-badge">🤝 회의 <b>1/' + max + '</b> · ' + esc(name) + '에게 전달 중…' +
             ' <button class="stop-btn" type="button" data-stop-meeting="' + esc(item.meeting_id) + '"' +
@@ -1313,7 +1323,8 @@
           );
         }
       } else {
-        const passText = item.stopped ? "중지됨 ⏹" : item.status === "done" ? "완료 ✓" : "중…";
+        const canceled = isCanceledTurn(item);
+        const passText = canceled ? "중지됨 ⏹" : item.status === "done" ? "완료 ✓" : "중…";
         const canStop = Boolean(item.meeting_id) && item.status === "pending" && !item.stopped;
         html.push(
           '<div class="relay-badge">🤝 회의 <b>' + turn + '/' + max + '</b> · ' + esc(name) + '에게 전달 ' +
@@ -1326,7 +1337,7 @@
         );
       }
 
-      if (!item.stopped && item.reply) {
+      if (!isCanceledTurn(item) && item.reply) {
         html.push(
           '<div class="msg ' + info.cls + '"><div class="avatar"' + dot(info) + '>' + info.emoji + '</div>' +
             '<div class="bubble-col">' +
@@ -1336,7 +1347,7 @@
             '</div>' +
           '</div>'
         );
-      } else if (item.stopped) {
+      } else if (isCanceledTurn(item)) {
         /* 사용자가 멈춘 턴: AI 답변 대신 중지 표시만 남긴다. */
       } else {
         html.push(
@@ -1352,7 +1363,9 @@
       const next = items[index + 1];
       const nextInMeeting = Boolean(next && next.meeting_id === item.meeting_id);
       const endsMeeting = meeting && turn === max && item.status === "done" && !nextInMeeting;
-      const stopEndsMeeting = meeting && item.stopped && item.status === "done" && !nextInMeeting;
+      /* 중지된 회의는 취소된 턴(또는 마지막 턴) 뒤에 한 번만 표시한다. */
+      const stopEndsMeeting = meeting && !nextInMeeting && item.status === "done" &&
+        (isCanceledTurn(item) || (Boolean(item.stopped) && turn < max));
       if (stopEndsMeeting) {
         html.push('<div class="meeting-end stopped">회의 중지됨 · ' + turn + '/' + max + '</div>');
       } else if (endsMeeting) {
