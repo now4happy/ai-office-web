@@ -153,6 +153,9 @@
   .chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
   .chip.orca.on{background:var(--orca);border-color:var(--orca);color:#fff}
   .chip.chip-dev{background:var(--paper-2)}
+  .chip.chat .dot{font-size:9px;opacity:.55;margin-right:2px}
+  .chip.chat.off{opacity:.62}
+  .chip.chat.on{background:var(--ok);border-color:var(--ok);color:#fff}
   .input-row{display:flex;gap:8px;align-items:flex-end}
   .input-row textarea{flex:1;min-height:44px;max-height:150px;resize:none;border:1px solid var(--line);border-radius:16px;padding:11px 14px;background:var(--paper);outline:none;font-size:14.5px;line-height:1.4}
   .input-row textarea:focus{border-color:color-mix(in srgb,var(--accent) 70%,var(--line))}
@@ -313,6 +316,7 @@ const S = {
   panels: [],
   providers: [],
   orca: { connected: [] },
+  chat: [],                // 어머니 피클 · 뮤즈2 같은 채팅 소스 (@/panels 의 chat_targets)
   mentions: new Set(["@all"]),
   rounds: new Map(),       // round_id -> 거래 기록(렌더용)
   streaming: new Map(),    // round_id -> AbortController
@@ -420,8 +424,9 @@ async function streamRound(roundId, onEvent, signal) {
 }
 
 async function pollRound(roundId, onEvent, maxMs) {
-  const until = Date.now() + (maxMs || 60000);
-  while (Date.now() < until) {
+  const hardStop = Date.now() + 20 * 60 * 1000;
+  let until = Date.now() + (maxMs || 60000);
+  while (Date.now() < until && Date.now() < hardStop) {
     const body = await api("GET", "/rounds/" + encodeURIComponent(roundId));
     const round = body.round;
     onEvent({ type: "_snapshot", data: { round: round }, seq: 0, ts: "" });
@@ -434,6 +439,11 @@ async function pollRound(roundId, onEvent, maxMs) {
       }
       return true;
     }
+    // 어머니 피클(5분)·뮤즈2(60초)는 폴링 후에 답한다 — 자리를 지키며 더 기다린다.
+    const waitingChat = (round && (round.panels || []).some(function (p) {
+      return p.kind === "chat" && (p.status === "waiting" || p.status === "queued");
+    }));
+    if (waitingChat) until = Math.max(until, Math.min(hardStop, Date.now() + 5 * 60 * 1000));
     await new Promise(r => setTimeout(r, 1200));
   }
   return false;
@@ -491,6 +501,7 @@ async function refreshPanels() {
     S.panels = b.panels || [];
     S.providers = (b.providers && b.providers.providers) || [];
     S.orca = b.orca || { connected: [] };
+    S.chat = b.chat_targets || [];
     if (b.quota) S.quota = b.quota;
     renderMentionChips();
     renderStatus();
@@ -509,11 +520,25 @@ function renderMentionChips() {
   (S.panels || []).forEach(function (p) {
     chip("@" + p.id, p.emoji + " " + esc(p.name), "chip-dev");
   });
+  // 어머니 피클 · 뮤즈2 — 앱에서 폴링해 답하는 채팅 소스. 연결되면 초록 점.
+  const connected = (S.orca && S.orca.connected) || [];
+  (S.chat || []).forEach(function (t) {
+    const on = !!t.connected || connected.indexOf(t.source) >= 0;
+    const hint = (on ? "연결됨" : "대기 중") + (t.polling ? " · " + t.polling + " 폴링" : "") + " · " + (t.wait_hint || "");
+    chips.push('<button class="chip chat ' + (on ? "on" : "off") + (S.mentions.has(t.mention) ? " on" : "") + '" data-mention="' + esc(t.mention) + '" title="' + esc(hint) + '">'
+      + '<span class="dot">●</span>' + esc(t.emoji || "💬") + " " + esc(t.mention) + (on ? "" : " · 대기") + "</button>");
+  });
   $("#mentionChips").innerHTML = chips.join("");
 }
 
 function toggleMention(value) {
+  const isChat = (S.chat || []).some(function (t) { return t.mention === value; });
   if (value === "@all") { S.mentions.clear(); S.mentions.add("@all"); }
+  else if (isChat) {
+    // 채팅 소스는 @all 과 같이 설 수 있다 (@all @뮤즈2 → 8명 + 뮤즈2).
+    if (S.mentions.has(value)) S.mentions.delete(value); else S.mentions.add(value);
+    if (!S.mentions.size) S.mentions.add("@all");
+  }
   else {
     S.mentions.delete("@all");
     if (S.mentions.has(value)) S.mentions.delete(value); else S.mentions.add(value);
@@ -538,16 +563,34 @@ function roundRecord(round) {
   };
 }
 
+const STATE_LABEL = { queued: "대기", running: "답변 중", waiting: "기다리는 중", done: "완료", failed: "실패",
+  key_missing: "키 필요", timeout: "시간 초과", rate_limited: "한도", cooldown: "쿨다운", interrupted: "중단", expired: "만료" };
+
+/* 채팅 소스(어머니 피클 · 뮤즈2)는 5분·60초 폴링이라 "기다리는 중" 대신 안내를 보여 준다. */
+function panelLabel(panel) {
+  const status = panel.status || "queued";
+  if (panel.kind === "chat" && status === "waiting") return "폴링 대기 중";
+  if (panel.kind === "chat" && status === "timeout") return "답 없음";
+  return STATE_LABEL[status] || status;
+}
+
+function panelPreview(panel) {
+  if (panel.text) return panel.text;
+  if (panel.error) return errorLabel(panel.error);
+  if (panel.kind === "chat" && (panel.status === "waiting" || panel.status === "queued")) return "폴링 대기 중… (1~5분 소요)";
+  if (panel.kind === "chat" && panel.status === "timeout") return "대기 시간 안에 답이 오지 않았습니다";
+  return "";
+}
+
 function panelCardHtml(panel) {
   const status = panel.status || "queued";
-  const label = { queued: "대기", running: "답변 중", waiting: "기다리는 중", done: "완료", failed: "실패",
-    key_missing: "키 필요", timeout: "시간 초과", rate_limited: "한도", cooldown: "쿨다운", interrupted: "중단" }[status] || status;
+  const label = panelLabel(panel);
   return '<details class="panel" data-panel="' + esc(panel.id) + '" data-kind="' + esc(panel.kind || "free") + '">'
     + '<summary>'
     + '<span class="p-emoji">' + esc(panel.emoji || "🤖") + "</span>"
     + '<span class="p-name">' + esc(panel.name || panel.id) + "</span>"
     + '<span class="p-model">' + esc(panel.provider || "") + (panel.model ? " · " + esc(String(panel.model).slice(0, 22)) : "") + "</span>"
-    + '<span class="p-preview" data-preview>' + esc((panel.text || "").slice(0, 60)) + "</span>"
+    + '<span class="p-preview" data-preview>' + esc(panelPreview(panel).slice(0, 60)) + "</span>"
     + '<span class="p-state ' + esc(status) + '" data-state>' + esc(label) + "</span>"
     + "</summary>"
     + '<div class="p-body" data-body>' + esc(panel.text || "") + "</div>"
@@ -591,8 +634,7 @@ function applyRoundState(el, rec) {
       card = panelsBox.querySelector('[data-panel="' + cssEscape(panel.id) + '"]');
     }
     const status = panel.status || "queued";
-    const label = { queued: "대기", running: "답변 중", waiting: "기다리는 중", done: "완료", failed: "실패",
-      key_missing: "키 필요", timeout: "시간 초과", rate_limited: "한도", cooldown: "쿨다운", interrupted: "중단" }[status] || status;
+    const label = panelLabel(panel);
     const stateEl = card.querySelector("[data-state]");
     stateEl.className = "p-state " + status;
     stateEl.textContent = label;
@@ -602,8 +644,7 @@ function applyRoundState(el, rec) {
       bodyEl.innerHTML = panel.text ? esc(panel.text) : (panel.error ? '<span class="err">' + esc(errorLabel(panel.error)) + "</span>" : "");
     }
     const preview = card.querySelector("[data-preview]");
-    if (panel.text) preview.textContent = panel.text.slice(-70).replace(/\n/g, " ");
-    else if (panel.error) preview.textContent = errorLabel(panel.error);
+    preview.textContent = panelPreview(panel).slice(-70).replace(/\n/g, " ");
     const foot = card.querySelector("[data-foot]");
     foot.textContent = [panel.provider, panel.model, panel.latency_ms ? panel.latency_ms + "ms" : ""].filter(Boolean).join(" · ");
   });
@@ -647,7 +688,8 @@ function applyEvent(roundId, ev) {
   if (ev.type === "panel_start") {
     let panel = rec.panels.find(function (p) { return p.id === data.panel_id; });
     if (!panel) { panel = { id: data.panel_id, name: data.name, emoji: data.emoji, kind: data.kind, text: "" }; rec.panels.push(panel); }
-    panel.status = data.kind === "orca" ? "waiting" : "running";
+    panel.status = data.kind === "orca" ? "waiting" : (data.kind === "chat" ? "waiting" : "running");
+    panel.kind = panel.kind || data.kind;
     panel.provider = data.provider; panel.model = data.model;
     panel.emoji = panel.emoji || data.emoji; panel.name = panel.name || data.name;
   } else if (ev.type === "panel_token") {
@@ -741,15 +783,17 @@ async function watchRound(roundId) {
     catch (e) { /* 스냅샷도 실패하면 새로고침 때 다시 */ }
   }
   const rec = S.rounds.get(roundId);
-  if (rec && rec.verify && rec.verify.status === "requested") {
-    // 오르카 검증 답변을 조용히 지켜본다 (20초 간격, 최대 3분)
+  if (rec && (rec.verify && rec.verify.status === "requested" || (rec.panels || []).some(function (p) {
+    return p.kind === "chat" && (p.status === "waiting" || p.status === "queued");
+  }))) {
+    // 오르카 검증 · 채팅 소스(어머니 피클 · 뮤즈2) 답변을 조용히 지켜본다 (20초 간격).
     setTimeout(function () { pollVerify(roundId, 0); }, 8000);
   }
   refreshQuota();
 }
 
 async function pollVerify(roundId, attempt) {
-  if (attempt > 9) return;
+  if (attempt > 60) return;
   try {
     const body = await api("GET", "/rounds/" + encodeURIComponent(roundId));
     const round = body.round || {};
@@ -760,6 +804,11 @@ async function pollVerify(roundId, attempt) {
     if (el) applyRoundState(el, rec);
     if (round.verify && round.verify.status === "answered") return;
     if (round.status === "expired") return;
+    // 채팅 소스(어머니 피클 · 뮤즈2)가 아직 답을 안 했으면 계속 지켜본다.
+    const waitingChat = (round.panels || []).some(function (p) {
+      return p.kind === "chat" && (p.status === "waiting" || p.status === "queued");
+    });
+    if (["done", "failed", "expired", "interrupted"].includes(round.status) && !waitingChat) return;
   } catch (e) { return; }
   setTimeout(function () { pollVerify(roundId, attempt + 1); }, 20000);
 }
