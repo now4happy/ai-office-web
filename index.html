@@ -762,7 +762,7 @@ async function sendMessage() {
   const hasFiles = S.attachments.length > 0;
   if (!text && !hasFiles) return;
 
-  if (text && !hasFiles && STOP_WORDS.indexOf(text.toLowerCase()) >= 0) {
+  if (text && STOP_WORDS.indexOf(text.toLowerCase()) >= 0) {
     input.value = ""; autoGrow();
     saveDraft();
     stopAll();
