@@ -160,6 +160,27 @@
   .send{width:46px;height:46px;border-radius:16px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:18px;flex:none}
   .send[disabled]{opacity:.45}
 
+  /* ---------- 파일 첨부 ---------- */
+  .attach-btn{width:40px;height:44px;border-radius:14px;background:var(--paper);border:1px solid var(--line);display:grid;place-items:center;font-size:17px;flex:none}
+  .attach-btn:active{transform:scale(.96)}
+  .attach-btn[disabled]{opacity:.45}
+  .pick-row{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 8px}
+  .pick{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:4px 8px;font-size:11.5px}
+  .pick .nm{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pick .sz{color:var(--muted);font-size:10.5px;flex:none}
+  .pick .x{width:18px;height:18px;border-radius:50%;background:var(--paper-2);color:var(--muted);display:grid;place-items:center;font-size:11px;line-height:1;flex:none}
+  .pick.busy{opacity:.65}
+  .pick.err{border-color:var(--err);color:var(--err)}
+  .atts{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;align-items:flex-start}
+  .att{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:5px 9px;font-size:11.5px;text-decoration:none}
+  .att .nm{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .att .sz{color:var(--muted);font-size:10.5px;flex:none}
+  .att.img{padding:0;border:0;background:none;display:block}
+  .att.img img{display:block;width:auto;min-width:44px;min-height:44px;max-width:200px;max-height:150px;border-radius:12px;border:1px solid var(--line);background:var(--paper-2);object-fit:cover}
+  .att-photos{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+  .att-photo{display:block;line-height:0}
+  .att-photo img{display:block;max-width:100%;max-height:220px;border-radius:14px;border:1px solid var(--line);background:var(--paper-2);object-fit:cover}
+
   .toast{position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom));transform:translate(-50%,14px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:80;max-width:86vw;text-align:center}
   .toast.show{opacity:1;transform:translate(-50%,0)}
   .toast.err{background:var(--err);color:#fff}
@@ -218,7 +239,8 @@
       <div class="empty" id="threadEmpty">
         아직 대화가 없습니다.<br/>
         위에서 <b>비서를 고르고</b> 아래에 적어 보내 보세요.<br/>
-        하나 고르면 <b>1:1 대화</b>, 둘 이상 고르면 <b>함께 회의</b>예요.
+        하나 고르면 <b>1:1 대화</b>, 둘 이상 고르면 <b>함께 회의</b>예요.<br/>
+        아래 <b>📎</b>를 누르면 사진·PDF·문서도 함께 보낼 수 있어요.
       </div>
     </div>
   </main>
@@ -230,7 +252,9 @@
         <span class="mode-text" id="modeText"></span>
         <span class="turn-seg" id="turnSeg" hidden></span>
       </div>
+      <div class="pick-row" id="pickRow" hidden></div>
       <div class="input-row">
+        <button class="attach-btn" id="attachBtn" title="파일 첨부" aria-label="파일 첨부">📎</button>
         <textarea id="input" rows="1" placeholder="비서에게 말을 걸어 보세요"></textarea>
         <button class="send" id="sendBtn" title="보내기" aria-label="보내기">↑</button>
       </div>
@@ -239,6 +263,7 @@
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input type="file" id="fileInput" multiple hidden />
 
 <script src="config.js"></script>
 <script>
@@ -288,7 +313,8 @@ const S = {
   busy: false,
   timer: null,
   lastSig: "",
-  sending: false
+  sending: false,
+  attachments: []
 };
 
 const STOP_WORDS = ["중지", "그만", "멈춰", "끝", "stop"];
@@ -332,6 +358,154 @@ function toast(msg, isErr) {
   toast._t = setTimeout(() => { el.className = "toast" + (isErr ? " err" : ""); }, 3200);
 }
 class AuthError extends Error {}
+
+/* ---------- 파일 첨부 ---------- */
+const MAX_FILES = 5;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+function humanSize(n) {
+  const v = Number(n) || 0;
+  if (v < 1024) return v + "B";
+  if (v < 1024 * 1024) return (v / 1024).toFixed(v < 10240 ? 1 : 0) + "KB";
+  return (v / 1048576).toFixed(1) + "MB";
+}
+
+function fileIcon(ct, name) {
+  const type = String(ct || "");
+  const nm = String(name || "").toLowerCase();
+  if (/^image\//.test(type)) return "🖼";
+  if (/pdf/.test(type) || /\.pdf$/.test(nm)) return "📕";
+  if (/^text\//.test(type) || /json|csv|xml|markdown/.test(type) || /\.(txt|md|csv|json|log)$/.test(nm)) return "📄";
+  if (/zip|compressed|tar|rar/.test(type) || /\.(zip|7z|tar|gz)$/.test(nm)) return "🗜";
+  return "📎";
+}
+
+function renderPicks() {
+  const row = $("#pickRow");
+  if (!row) return;
+  if (!S.attachments.length) {
+    row.hidden = true;
+    row.innerHTML = "";
+    return;
+  }
+  row.hidden = false;
+  row.innerHTML = S.attachments.map(function (a, i) {
+    const cls = "pick" + (a.busy ? " busy" : "") + (a.error ? " err" : "");
+    const size = a.busy ? "올리는 중…" : (a.error ? "다시 시도" : humanSize(a.size));
+    return '<span class="' + cls + '" title="' + esc(a.error || a.name) + '">'
+      + '<span>' + fileIcon(a.content_type, a.name) + '</span>'
+      + '<span class="nm">' + esc(a.name) + '</span>'
+      + '<span class="sz">' + esc(size) + '</span>'
+      + '<button type="button" class="x" data-pick-remove="' + i + '" aria-label="첨부 삭제">×</button>'
+      + '</span>';
+  }).join("");
+}
+
+function addFiles(files) {
+  const list = Array.prototype.slice.call(files || []);
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i];
+    if (S.attachments.length >= MAX_FILES) {
+      toast("파일은 한 번에 " + MAX_FILES + "개까지 붙일 수 있어요.", true);
+      break;
+    }
+    if (f.size > MAX_FILE_BYTES) {
+      toast(f.name + " — 10MB가 넘어 붙일 수 없어요.", true);
+      continue;
+    }
+    const dup = S.attachments.some(a => a.name === f.name && a.size === f.size);
+    if (dup) continue;
+    S.attachments.push({
+      file: f, name: f.name, size: f.size,
+      content_type: f.type || "application/octet-stream",
+      id: null, url: null, busy: false, error: ""
+    });
+  }
+  renderPicks();
+}
+
+async function uploadAttachment(att) {
+  if (att.id) return att;
+  att.busy = true;
+  att.error = "";
+  renderPicks();
+  try {
+    const res = await fetch(ADAPTER.url("/files") + "?name=" + encodeURIComponent(att.name), {
+      method: "POST",
+      headers: ADAPTER.headers({ "Content-Type": att.content_type || "application/octet-stream" }),
+      body: att.file,
+      cache: "no-store"
+    });
+    if (res.status === 401) throw new AuthError("세션이 만료되었습니다.");
+    if (!res.ok) {
+      let detail = "파일을 올리지 못했어요 (" + res.status + ")";
+      try {
+        const b = await res.json();
+        if (b && typeof b.detail === "string") detail = b.detail;
+        else if (b && b.error) detail = String(b.error);
+      } catch (e) {}
+      throw new Error(detail);
+    }
+    const body = await res.json();
+    const f = (body && body.file) || {};
+    att.id = f.id || null;
+    att.url = f.url || null;
+    att.name = f.name || att.name;
+    if (f.size != null) att.size = f.size;
+    if (f.content_type) att.content_type = f.content_type;
+    att.file = null;
+    return att;
+  } catch (e) {
+    att.error = e.message || "업로드 실패";
+    throw e;
+  } finally {
+    att.busy = false;
+    renderPicks();
+  }
+}
+
+async function uploadPending() {
+  const out = [];
+  for (let i = 0; i < S.attachments.length; i++) {
+    const att = S.attachments[i];
+    if (!att.id && !att.file) continue;
+    const done = await uploadAttachment(att);
+    out.push({
+      id: done.id, name: done.name, size: done.size,
+      content_type: done.content_type, url: done.url
+    });
+  }
+  return out;
+}
+
+function attsHtml(atts) {
+  const list = Array.isArray(atts) ? atts : [];
+  if (!list.length) return "";
+  const chips = [];
+  const photos = [];
+  list.forEach(function (a) {
+    const ct = String((a && a.content_type) || "");
+    const name = (a && a.name) || "file";
+    const url = (a && a.url) || "";
+    if (!url) {
+      chips.push('<span class="att"><span>' + fileIcon(ct, name) + '</span><span class="nm">'
+        + esc(name) + '</span><span class="sz">사비짐</span></span>');
+      return;
+    }
+    if (/^image\//.test(ct) && !IS_MINI) {
+      // 사진은 칩 옆에 섞지 않고 자기 줄에 크게 보여 준다.
+      photos.push('<a class="att-photo" href="' + esc(url) + '" target="_blank" rel="noopener" title="' + esc(name) + '">'
+        + '<img src="' + esc(url) + '" alt="' + esc(name) + '" loading="lazy" /></a>');
+      return;
+    }
+    chips.push('<a class="att" href="' + esc(url) + '" target="_blank" rel="noopener" title="' + esc(name) + '">'
+      + '<span>' + fileIcon(ct, name) + '</span><span class="nm">' + esc(name)
+      + '</span><span class="sz">' + esc(humanSize(a.size)) + '</span></a>');
+  });
+  const chipRow = chips.length ? '<div class="atts">' + chips.join("") + '</div>' : "";
+  const photoRow = photos.length ? '<div class="att-photos">' + photos.join("") + '</div>' : "";
+  return chipRow + photoRow;
+}
 
 function assistantOf(source) {
   const src = normSource(source);
@@ -458,12 +632,22 @@ function bubbleHtml(item, opts) {
     + body + "</div>";
 }
 
+function askText(item) {
+  const text = (item && (item.topic || item.message)) || "";
+  const atts = (item && item.attachments) || [];
+  if (atts.length) {
+    const auto = "📎 " + atts.map(a => a.name).join(", ");
+    if (text === auto) return "";
+  }
+  return text;
+}
+
 function blockHtml(b) {
   if (b.type === "single") {
     const it = b.item;
-    const topic = it.topic || it.message || "";
+    const topic = askText(it);
     return '<article class="block single" data-block="' + esc(b.id) + '">'
-      + '<div class="ask"><p>' + esc(topic) + '</p><div class="meta"><span>' + esc(rel(it.created_at)) + "</span></div></div>"
+      + '<div class="ask">' + (topic ? '<p>' + esc(topic) + '</p>' : "") + attsHtml(it.attachments) + '<div class="meta"><span>' + esc(rel(it.created_at)) + "</span></div></div>"
       + bubbleHtml(it)
       + "</article>";
   }
@@ -479,6 +663,7 @@ function blockHtml(b) {
   else if (stopped) { prog = "중지됨 · " + turned + "/" + maxTurns + "턴"; }
 
   const names = (b.participants || []).map(s => assistantOf(s).name).join(" · ");
+  const topicText = askText(items[0]);
   const parts = [];
   items.forEach(function (it) {
     if (it.canceled) {
@@ -490,7 +675,7 @@ function blockHtml(b) {
   });
   return '<article class="block meeting" data-block="' + esc(b.id) + '">'
     + '<div class="mtg-head"><span class="tag">👥 함께 회의</span><span class="prog' + progCls + '">' + esc(prog) + "</span></div>"
-    + '<div class="ask"><p>' + esc(b.topic || "") + '</p><div class="meta">'
+    + '<div class="ask">' + (topicText ? '<p>' + esc(topicText) + '</p>' : "") + attsHtml(items[0] && items[0].attachments) + '<div class="meta">'
     + (names ? '<span class="chip-mini">' + esc(names) + "</span>" : "")
     + "<span>" + esc(rel(b.created_at)) + "</span></div></div>"
     + parts.join("")
@@ -573,9 +758,11 @@ async function refresh(forceScroll) {
 async function sendMessage() {
   const input = $("#input");
   const text = input.value.trim();
-  if (!text || S.sending) return;
+  if (S.sending) return;
+  const hasFiles = S.attachments.length > 0;
+  if (!text && !hasFiles) return;
 
-  if (STOP_WORDS.indexOf(text.toLowerCase()) >= 0) {
+  if (text && !hasFiles && STOP_WORDS.indexOf(text.toLowerCase()) >= 0) {
     input.value = ""; autoGrow();
     saveDraft();
     stopAll();
@@ -589,16 +776,26 @@ async function sendMessage() {
 
   S.sending = true;
   $("#sendBtn").disabled = true;
+  $("#attachBtn").disabled = true;
   try {
+    let attachments = [];
+    if (hasFiles) {
+      toast("파일 올리는 중…");
+      attachments = await uploadPending();
+    }
+    const message = text || ("📎 " + attachments.map(a => a.name).join(", "));
     let body;
     if (sel.length === 1) {
-      body = { message: text, source: sel[0], meeting_turns: 1 };
+      body = { message: message, source: sel[0], meeting_turns: 1 };
     } else {
-      body = { message: text, source: "agent-room", meeting_turns: S.turns, participants: sel };
+      body = { message: message, source: "agent-room", meeting_turns: S.turns, participants: sel };
     }
+    if (attachments.length) body.attachments = attachments;
     const res = await api("POST", "/muse-chat/send", body);
     input.value = ""; autoGrow();
     saveDraft();
+    S.attachments = [];
+    renderPicks();
     if (res && res.stopped_all) {
       toast("진행 중이던 회의를 멈췄어요.");
     } else {
@@ -611,6 +808,7 @@ async function sendMessage() {
   } finally {
     S.sending = false;
     $("#sendBtn").disabled = false;
+    $("#attachBtn").disabled = false;
     input.focus();
   }
 }
@@ -704,6 +902,7 @@ function enterApp() {
   renderRoster();
   renderMode();
   renderStop();
+  renderPicks();
   refresh(false);
   startPolling();
 }
@@ -735,8 +934,21 @@ document.addEventListener("click", function (ev) {
   }
   const turns = t.closest("[data-turns]");
   if (turns) { S.turns = Number(turns.dataset.turns); renderMode(); return; }
+  if (t.closest("#attachBtn")) { $("#fileInput").click(); return; }
+  const removePick = t.closest("[data-pick-remove]");
+  if (removePick) {
+    const idx = Number(removePick.dataset.pickRemove);
+    if (idx >= 0 && idx < S.attachments.length) S.attachments.splice(idx, 1);
+    renderPicks();
+    return;
+  }
   if (t.closest("#stopAllBtn")) { stopAll(); return; }
   if (t.closest("#sendBtn")) { sendMessage(); return; }
+});
+
+$("#fileInput").addEventListener("change", function (ev) {
+  addFiles(ev.target.files);
+  ev.target.value = "";
 });
 
 $("#logoutBtn").addEventListener("click", function () {
