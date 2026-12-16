@@ -1,4 +1,4 @@
-/* AI 비서실 서비스 워커 (v8 — 세 비서 체제)
+/* AI 비서실 서비스 워커 (v9 — 다섯 비서 체제)
  *
  * 목적 1) 안드로이드/iOS 홈 화면에 "앱처럼" 설치할 수 있는 조건 충족
  * 목적 2) 전파가 끊겼을 때 마지막 화면이라도 열리게 하는 최소 오프라인 폴백
@@ -9,7 +9,7 @@
  */
 'use strict';
 
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = 'ai-office-shell-' + VERSION;
 const SHELL = [
   './',

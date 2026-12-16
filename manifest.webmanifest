@@ -1,7 +1,7 @@
 {
   "name": "AI 비서실",
   "short_name": "AI 비서실",
-  "description": "내 피클 · 내 뮤즈 · 어머니 피클 · 어머니 뮤즈 — 네 비서와 1:1 대화와 함께 회의를 한 화면에서.",
+  "description": "내 피클 · 어머니 피클 · 어머니 뮤즈 · 아버지 피클 · 아버지 뮤즈 — 다섯 비서와 1:1 대화와 함께 회의를 한 화면에서.",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "/ai-office-web/",
