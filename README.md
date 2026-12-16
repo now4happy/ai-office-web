@@ -36,7 +36,12 @@ window.AI_OFFICE_CONFIG = {
   `/api/muse-chat/send` 를 부릅니다. 대화 말풍선에는 이미지면 미리보기, 그 밖에는 이름·크기와 내려받기 링크가 붙습니다.
   글 없이 파일만 보내면 본문이 `📎 파일이름` 으로 채워집니다.
 - 세션은 `sessionStorage`(`aio.session`)에만 저장되고, 401이면 로그인 화면으로 돌아갑니다.
-- 서비스워커 `sw.js` 는 `v6` — 활성화 때 옛 껍데기 캐시를 지웁니다.
+- **기록 보존 캐시** — Render 무료 플랜은 `/tmp`에만 저장해 재배포·슬립이면 회의 기록이 사라집니다.
+  그래서 피드 항목을 브라우저 `localStorage`(`ai_office_feed_cache_v1`, 최근 200건)에도 남기고,
+  매 폴링마다 서버 응답과 `id` 기준으로 합쳐(`created_at` 오름차순) 화면에 그립니다.
+  서버가 아는 항목은 서버 값이 이기고, 서버가 잊은 항목은 `🗄 보관` 으로 내려 진행 중으로 보이지 않게 합니다
+  (답을 못 받은 턴은 "보관된 기록 (답변 없음)"). 진행 중인 회의와 중지 버튼은 서버 `active_meeting_ids` 만 따릅니다.
+- 서비스워커 `sw.js` 는 `v7` — 활성화 때 옛 껍데기 캐시를 지웁니다.
 
 ## 3. 배포
 
@@ -50,7 +55,7 @@ Source를 `Deploy from a branch`, Branch를 `main` / `(root)` 로 두면 끝입�
 | --- | --- |
 | `index.html` | 앱 전체 (스타일 + 스크립트 포함, 빌드 없음) |
 | `config.js` | 공개 설정 두 개 |
-| `sw.js` | 서비스워커 (네트워크 우선) |
+| `sw.js` | 서비스워커 (네트워크 우선, `v7`) |
 | `manifest.webmanifest` | PWA 매니페스트 |
 | `.nojekyll` | GitHub Pages Jekyll 비활성화 |
 

@@ -320,6 +320,13 @@ const S = {
 const STOP_WORDS = ["중지", "그만", "멈춰", "끝", "stop"];
 const SOURCE_ALIASES = { web: "agent-room" };
 
+/* Render 무료 플랜은 /tmp에만 저장해 재배포·슬립이면 회의 기록이 사라진다.
+ * 서버에서 받은 항목을 브라우저 localStorage에도 남겨 두고, 서버 응답과 id로 합쳐
+ * 화면에서 기록이 통째로 사라지지 않게 한다. */
+const FEED_CACHE_KEY = "ai_office_feed_cache_v1";
+const FEED_CACHE_MAX = 200;   // 화면에 유지할 최근 기록 수
+const FEED_LOST_STATUS = "lost"; // 서버가 잊은 항목의 표시 상태(진행 중 아님)
+
 /* ---------- 작은 도우미 ---------- */
 function esc(v) {
   return String(v == null ? "" : v)
@@ -489,7 +496,7 @@ function attsHtml(atts) {
     const url = (a && a.url) || "";
     if (!url) {
       chips.push('<span class="att"><span>' + fileIcon(ct, name) + '</span><span class="nm">'
-        + esc(name) + '</span><span class="sz">사비짐</span></span>');
+        + esc(name) + '</span><span class="sz">링크 만료</span></span>');
       return;
     }
     if (/^image\//.test(ct) && !IS_MINI) {
@@ -533,6 +540,93 @@ async function api(method, path, body) {
     throw new Error(detail);
   }
   return res.json();
+}
+
+/* ---------- 기록 보존 캐시 ---------- */
+function readFeedCache() {
+  try {
+    const raw = localStorage.getItem(FEED_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    const items = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : []);
+    return items.filter(it => it && typeof it === "object" && it.id);
+  } catch (e) {
+    return [];
+  }
+}
+
+function writeFeedCache(items) {
+  const savedAt = new Date().toISOString();
+  const list = Array.isArray(items) ? items : [];
+  try {
+    localStorage.setItem(FEED_CACHE_KEY, JSON.stringify({ v: 1, saved_at: savedAt, items: list }));
+    return true;
+  } catch (e) {
+    // 저장 공간이 모자라면 오래된 기록부터 줄여 가며 다시 시도한다.
+    const sizes = [100, 50, 20, 0];
+    for (let i = 0; i < sizes.length; i++) {
+      try {
+        localStorage.setItem(FEED_CACHE_KEY, JSON.stringify({ v: 1, saved_at: savedAt, items: list.slice(-sizes[i]) }));
+        return true;
+      } catch (e2) {}
+    }
+    return false;
+  }
+}
+
+/* 서버 응답 + 캐시를 id 기준으로 합친다.
+ *  - 서버가 아는 항목은 서버 값이 이긴다(진행 중/완료/중지 상태는 서버가 진실).
+ *  - 서버가 더 이상 모르는 캐시 항목은 '보관' 기록으로 내려 진행 중으로 보이지 않게 한다.
+ *  - created_at 오름차순 정렬 후 최근 FEED_CACHE_MAX건만 남긴다.
+ * 진행 중인 회의(S.active)는 언제나 서버의 active_meeting_ids만 쓴다 — 캐시로 만들지 않는다. */
+function mergeFeedItems(serverItems, activeIds) {
+  const server = (Array.isArray(serverItems) ? serverItems : []).filter(it => it && it.id);
+  const active = new Set((Array.isArray(activeIds) ? activeIds : []).map(String));
+  const byId = new Map();
+  readFeedCache().forEach(function (it) { byId.set(String(it.id), it); });
+
+  const fromServer = new Set();
+  server.forEach(function (it) {
+    const id = String(it.id);
+    fromServer.add(id);
+    const prev = byId.get(id) || {};
+    const merged = Object.assign({}, prev, it);
+    delete merged.archived;
+    byId.set(id, merged);
+  });
+
+  byId.forEach(function (it, id) {
+    if (fromServer.has(id)) return;
+    // 이 회의가 서버에서 아직 진행 중이면 그 회의의 옛 턴은 살아 있는 기록이다
+    // (서버 feed limit 밖으로 밀려 안 보일 뿐).
+    const meeting = it.meeting_id ? String(it.meeting_id) : "";
+    if (meeting && active.has(meeting)) {
+      delete it.archived;
+      return;
+    }
+    it.archived = true;
+    it.turns_left = 0;
+    if (it.status === "pending") it.status = FEED_LOST_STATUS;
+    if (Array.isArray(it.attachments)) {
+      // 서버가 초기화되면 첨부 주소도 죽는다 — 이름만 남기고 링크는 끊는다.
+      it.attachments = it.attachments.map(function (a) {
+        return Object.assign({}, a, { url: "" });
+      });
+    }
+  });
+
+  const list = Array.from(byId.values()).slice().sort(function (a, b) {
+    return String(a.created_at || "").localeCompare(String(b.created_at || ""));
+  });
+  return list.slice(-FEED_CACHE_MAX);
+}
+
+let feedCacheSig = "";
+function saveFeedCache(items) {
+  const list = Array.isArray(items) ? items : [];
+  const sig = list.map(it => it.id + ":" + (it.status || "") + ":" + (it.replied_at || "")).join("|");
+  if (sig === feedCacheSig) return;   // 바뀐 게 없으면 다시 쓰지 않는다
+  if (writeFeedCache(list)) feedCacheSig = sig;
 }
 
 /* ---------- 상단: 네 비서 ---------- */
@@ -648,7 +742,9 @@ function blockHtml(b) {
     const topic = askText(it);
     return '<article class="block single" data-block="' + esc(b.id) + '">'
       + '<div class="ask">' + (topic ? '<p>' + esc(topic) + '</p>' : "") + attsHtml(it.attachments) + '<div class="meta"><span>' + esc(rel(it.created_at)) + "</span></div></div>"
-      + bubbleHtml(it)
+      + (it.status === FEED_LOST_STATUS
+        ? '<div class="sysline">🗄 보관된 기록 · 이 턴의 답변은 남아 있지 않아요</div>'
+        : bubbleHtml(it))
       + "</article>";
   }
   const items = b.items.slice().sort(function (x, y) { return (x.turn_index || 1) - (y.turn_index || 1); });
@@ -656,11 +752,13 @@ function blockHtml(b) {
   const turned = items.filter(it => it.status === "done" && !it.canceled).length;
   const pending = items.some(it => it.status === "pending");
   const stopped = items.some(it => it.canceled || it.stopped);
+  const archived = items.some(it => it.archived || it.status === FEED_LOST_STATUS);
   let prog = turned + "/" + maxTurns + "턴";
   let progCls = "";
   if (pending) { prog = "진행 중 · " + turned + "/" + maxTurns + "턴"; progCls = " live"; }
   else if (turned >= maxTurns) { prog = "완료 · " + maxTurns + "턴"; }
   else if (stopped) { prog = "중지됨 · " + turned + "/" + maxTurns + "턴"; }
+  else if (archived) { prog = "보관 · " + turned + "/" + maxTurns + "턴"; }
 
   const names = (b.participants || []).map(s => assistantOf(s).name).join(" · ");
   const topicText = askText(items[0]);
@@ -669,12 +767,16 @@ function blockHtml(b) {
     if (it.canceled) {
       const a = assistantOf(it.source);
       parts.push('<div class="sysline">⏹ ' + esc(a.name || "") + " · " + (it.turn_index || 1) + "/" + maxTurns + "턴 — 회의가 중지되었어요</div>");
+    } else if (it.status === FEED_LOST_STATUS) {
+      parts.push('<div class="sysline">🗄 ' + (it.turn_index || 1) + "/" + maxTurns + "턴 · 보관된 기록 (답변 없음)</div>");
     } else {
       parts.push(bubbleHtml(it, { showTurn: true }));
     }
   });
   return '<article class="block meeting" data-block="' + esc(b.id) + '">'
-    + '<div class="mtg-head"><span class="tag">👥 함께 회의</span><span class="prog' + progCls + '">' + esc(prog) + "</span></div>"
+    + '<div class="mtg-head"><span class="tag">👥 함께 회의</span>'
+    + (archived ? '<span class="chip-mini">🗄 보관</span>' : "")
+    + '<span class="prog' + progCls + '">' + esc(prog) + "</span></div>"
     + '<div class="ask">' + (topicText ? '<p>' + esc(topicText) + '</p>' : "") + attsHtml(items[0] && items[0].attachments) + '<div class="meta">'
     + (names ? '<span class="chip-mini">' + esc(names) + "</span>" : "")
     + "<span>" + esc(rel(b.created_at)) + "</span></div></div>"
@@ -729,8 +831,10 @@ function applyFeed(data) {
     });
   });
 
-  S.items = data.items || [];
-  S.active = data.active_meeting_ids || [];
+  // 서버 응답 + 캐시를 합쳐 보여 준다. 진행 중 회의 여부는 서버 값만 신뢰한다.
+  S.items = mergeFeedItems(data.items, data.active_meeting_ids);
+  S.active = Array.isArray(data.active_meeting_ids) ? data.active_meeting_ids : [];
+  saveFeedCache(S.items);
   initSelection();
   renderRoster();
   renderMode();
@@ -899,6 +1003,14 @@ function enterApp() {
   $("#appView").hidden = false;
   $("#whoami").textContent = IS_MINI ? "피클 미니앱" : (ADAPTER.email() || "네 비서");
   loadDraft();
+  // 서버 응답을 기다리는 동안에도 지난 기록이 먼저 보이게 한다(서버가 슬립·초기화 상태여도).
+  if (!S.items.length) {
+    const cached = mergeFeedItems([], []);
+    if (cached.length) {
+      S.items = cached;
+      renderThread(false);
+    }
+  }
   renderRoster();
   renderMode();
   renderStop();
