@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="AI 비서실" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<title>AI 비서실 · 네 비서</title>
+<title>AI 비서실 · 세 비서</title>
 <style>
   :root{
     --bg:#F5F1E8; --paper:#FFFFFF; --paper-2:#FBF8F0; --line:#E7E0D0;
@@ -22,7 +22,6 @@
     --warn:#9A5A00; --warn-soft:#FFF0D6;
     --err:#B3261E; --err-soft:#FCEAE8;
     --pickle:#2F7D4F; --pickle-soft:#E6F3E9;
-    --muse:#4B3B9E; --muse-soft:#ECE8FB;
     --mom-pickle:#A45A12; --mom-pickle-soft:#FCEDDA;
     --mom-muse:#9C2B5A; --mom-muse-soft:#FBE7EF;
     --shadow:0 1px 2px rgba(30,28,24,.05), 0 8px 22px rgba(30,28,24,.06);
@@ -38,7 +37,6 @@
       --warn:#FFC46B; --warn-soft:#3A2A08;
       --err:#FF9A93; --err-soft:#3A1512;
       --pickle:#8FDCAE; --pickle-soft:#18301F;
-      --muse:#C3B5FF; --muse-soft:#241E45;
       --mom-pickle:#FFC27A; --mom-pickle-soft:#3A2A12;
       --mom-muse:#FFA8C8; --mom-muse-soft:#3D1B2B;
       --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
@@ -80,7 +78,7 @@
   .icon-btn{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--muted);flex:none}
   .icon-btn:hover{background:var(--paper-2)}
 
-  /* ---------- 네 비서 ---------- */
+  /* ---------- 세 비서 ---------- */
   .roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 0 2px;min-width:0}
   .assistant{
     position:relative;display:flex;align-items:center;gap:9px;text-align:left;
@@ -90,7 +88,6 @@
   .assistant:active{transform:scale(.985)}
   .assistant .avatar{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:18px;flex:none;background:var(--paper-2)}
   .assistant.src-pickle .avatar{background:var(--pickle-soft)}
-  .assistant.src-agent-room .avatar{background:var(--muse-soft)}
   .assistant.src-pickleM .avatar{background:var(--mom-pickle-soft)}
   .assistant.src-muse2 .avatar{background:var(--mom-muse-soft)}
   .assistant .who{flex:1;min-width:0}
@@ -128,11 +125,9 @@
   .bubble .who{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);margin-bottom:4px}
   .bubble .who .av{width:20px;height:20px;border-radius:7px;display:grid;place-items:center;font-size:12px;flex:none;background:var(--paper-2)}
   .bubble.src-pickle{border-left:4px solid var(--pickle)}
-  .bubble.src-agent-room{border-left:4px solid var(--muse)}
   .bubble.src-pickleM{border-left:4px solid var(--mom-pickle)}
   .bubble.src-muse2{border-left:4px solid var(--mom-muse)}
   .bubble.src-pickle .av{background:var(--pickle-soft)}
-  .bubble.src-agent-room .av{background:var(--muse-soft)}
   .bubble.src-pickleM .av{background:var(--mom-pickle-soft)}
   .bubble.src-muse2 .av{background:var(--mom-muse-soft)}
   .bubble .who b{color:var(--ink);font-size:12px}
@@ -200,7 +195,7 @@
   <div class="login-card">
     <div class="logo">💼</div>
     <h1>AI 비서실</h1>
-    <p>네 비서가 한 방에서 답하는 비서실</p>
+    <p>세 비서가 한 방에서 답하는 비서실</p>
     <div id="gsiButton"></div>
     <div id="loginError" class="login-error" hidden></div>
     <div id="configNotice" class="login-note" hidden>
@@ -222,7 +217,7 @@
           <div class="mark">💼</div>
           <div style="min-width:0">
             <h1>AI 비서실</h1>
-            <div class="sub" id="whoami">네 비서</div>
+            <div class="sub" id="whoami">세 비서</div>
           </div>
         </div>
         <div class="spacer"></div>
@@ -294,7 +289,6 @@ const IS_MINI = ADAPTER.mode === "miniapp";
 
 const FALLBACK_ASSISTANTS = [
   { source: "pickle", name: "내 피클", emoji: "🥒", role: "내 폰 피클", polling: "5분 확인", connected: false },
-  { source: "agent-room", name: "내 뮤즈", emoji: "🎵", role: "내 폰 뮤즈", polling: "평소 5분 / 회의 중 60초", connected: false },
   { source: "pickleM", name: "어머니 피클", emoji: "👩", role: "어머니 폰 피클", polling: "5분 확인", connected: false },
   { source: "muse2", name: "어머니 뮤즈", emoji: "🌼", role: "어머니 폰 뮤즈", polling: "평소 5분 / 회의 중 60초", connected: false }
 ];
@@ -318,7 +312,6 @@ const S = {
 };
 
 const STOP_WORDS = ["중지", "그만", "멈춰", "끝", "stop"];
-const SOURCE_ALIASES = { web: "agent-room" };
 
 /* Render 무료 플랜은 /tmp에만 저장해 재배포·슬립이면 회의 기록이 사라진다.
  * 서버에서 받은 항목을 브라우저 localStorage에도 남겨 두고, 서버 응답과 id로 합쳐
@@ -335,8 +328,7 @@ function esc(v) {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 function normSource(src) {
-  const v = String(src || "").trim();
-  return SOURCE_ALIASES[v] || v;
+  return String(src || "").trim();
 }
 function clock(iso) {
   if (!iso) return "";
@@ -637,7 +629,7 @@ function saveFeedCache(items) {
   if (writeFeedCache(list)) feedCacheSig = sig;
 }
 
-/* ---------- 상단: 네 비서 ---------- */
+/* ---------- 상단: 세 비서 ---------- */
 function renderRoster() {
   const box = $("#roster");
   box.innerHTML = S.assistants.map(function (a) {
@@ -900,7 +892,7 @@ async function sendMessage() {
     if (sel.length === 1) {
       body = { message: message, source: sel[0], meeting_turns: 1 };
     } else {
-      body = { message: message, source: "agent-room", meeting_turns: S.turns, participants: sel };
+      body = { message: message, source: sel[0], meeting_turns: S.turns, participants: sel };
     }
     if (attachments.length) body.attachments = attachments;
     const res = await api("POST", "/muse-chat/send", body);
@@ -1009,7 +1001,7 @@ function initGoogle() {
 function enterApp() {
   $("#loginView").hidden = true;
   $("#appView").hidden = false;
-  $("#whoami").textContent = IS_MINI ? "피클 미니앱" : (ADAPTER.email() || "네 비서");
+  $("#whoami").textContent = IS_MINI ? "피클 미니앱" : (ADAPTER.email() || "세 비서");
   loadDraft();
   // 서버 응답을 기다리는 동안에도 지난 기록이 먼저 보이게 한다(서버가 슬립·초기화 상태여도).
   if (!S.items.length) {
