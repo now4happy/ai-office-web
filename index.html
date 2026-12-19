@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="AI 비서실" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<title>AI 비서실 · 여덟 비서</title>
+<title>AI 비서실 · 열한 비서</title>
 <style>
   :root{
     --bg:#F5F1E8; --paper:#FFFFFF; --paper-2:#FBF8F0; --line:#E7E0D0;
@@ -29,6 +29,9 @@
     --orca-gpt:#475569; --orca-gpt-soft:#ECEFF3;
     --orca-google:#B91C1C; --orca-google-soft:#FCE8E8;
     --orca-cursor:#4D7C0F; --orca-cursor-soft:#EEF6DB;
+    --claude-free1:#B45309; --claude-free1-soft:#FCEFD7;
+    --claude-free2:#0F766E; --claude-free2-soft:#DDF3EF;
+    --gpt-free:#15803D; --gpt-free-soft:#E1F4E8;
     --shadow:0 1px 2px rgba(30,28,24,.05), 0 8px 22px rgba(30,28,24,.06);
     --r-lg:22px; --r-md:16px; --r-sm:12px;
     --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -49,6 +52,9 @@
       --orca-gpt:#A9B6C7; --orca-gpt-soft:#1E242C;
       --orca-google:#F5A3A3; --orca-google-soft:#331617;
       --orca-cursor:#B6D96A; --orca-cursor-soft:#242E12;
+      --claude-free1:#F3B45C; --claude-free1-soft:#3A2A10;
+      --claude-free2:#5FD3C4; --claude-free2-soft:#0E2D2A;
+      --gpt-free:#7ADB9B; --gpt-free-soft:#102E1B;
       --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
     }
   }
@@ -88,7 +94,7 @@
   .icon-btn{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--muted);flex:none}
   .icon-btn:hover{background:var(--paper-2)}
 
-  /* ---------- 여덟 비서 ---------- */
+  /* ---------- 열한 비서 ---------- */
   .roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 0 2px;min-width:0}
   .assistant{
     position:relative;display:flex;align-items:center;gap:9px;text-align:left;
@@ -105,6 +111,9 @@
   .assistant.src-orca-gpt .avatar{background:var(--orca-gpt-soft)}
   .assistant.src-orca-google .avatar{background:var(--orca-google-soft)}
   .assistant.src-orca-cursor .avatar{background:var(--orca-cursor-soft)}
+  .assistant.src-claude-free1 .avatar{background:var(--claude-free1-soft)}
+  .assistant.src-claude-free2 .avatar{background:var(--claude-free2-soft)}
+  .assistant.src-gpt-free .avatar{background:var(--gpt-free-soft)}
   .assistant .who{flex:1;min-width:0}
   .assistant .nm{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .assistant .st{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);white-space:nowrap}
@@ -147,6 +156,9 @@
   .bubble.src-orca-gpt{border-left:4px solid var(--orca-gpt)}
   .bubble.src-orca-google{border-left:4px solid var(--orca-google)}
   .bubble.src-orca-cursor{border-left:4px solid var(--orca-cursor)}
+  .bubble.src-claude-free1{border-left:4px solid var(--claude-free1)}
+  .bubble.src-claude-free2{border-left:4px solid var(--claude-free2)}
+  .bubble.src-gpt-free{border-left:4px solid var(--gpt-free)}
   .bubble.src-pickleM .av{background:var(--mom-pickle-soft)}
   .bubble.src-muse2 .av{background:var(--mom-muse-soft)}
   .bubble.src-pickleF .av{background:var(--dad-pickle-soft)}
@@ -155,6 +167,9 @@
   .bubble.src-orca-gpt .av{background:var(--orca-gpt-soft)}
   .bubble.src-orca-google .av{background:var(--orca-google-soft)}
   .bubble.src-orca-cursor .av{background:var(--orca-cursor-soft)}
+  .bubble.src-claude-free1 .av{background:var(--claude-free1-soft)}
+  .bubble.src-claude-free2 .av{background:var(--claude-free2-soft)}
+  .bubble.src-gpt-free .av{background:var(--gpt-free-soft)}
   .bubble .who b{color:var(--ink);font-size:12px}
   .bubble .who .turnno{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
   .bubble .who .time{margin-left:auto;font-size:10.5px;color:var(--faint)}
@@ -223,7 +238,7 @@
   <div class="login-card">
     <div class="logo">💼</div>
     <h1>AI 비서실</h1>
-    <p>여덟 비서가 한 방에서 답하는 비서실</p>
+    <p>열한 비서가 한 방에서 답하는 비서실</p>
     <div id="gsiButton"></div>
     <div id="loginError" class="login-error" hidden></div>
     <div id="configNotice" class="login-note" hidden>
@@ -245,7 +260,7 @@
           <div class="mark">💼</div>
           <div style="min-width:0">
             <h1>AI 비서실</h1>
-            <div class="sub" id="whoami">여덟 비서</div>
+            <div class="sub" id="whoami">열한 비서</div>
           </div>
         </div>
         <div class="spacer"></div>
@@ -323,7 +338,10 @@ const FALLBACK_ASSISTANTS = [
   { source: "orca-claude", name: "오르카 클로드", emoji: "🧠", role: "GCP 서버 클로드", polling: "5초 확인", connected: false },
   { source: "orca-gpt", name: "오르카 지피티", emoji: "🌀", role: "GCP 서버 지피티", polling: "5초 확인", connected: false },
   { source: "orca-google", name: "오르카 구글", emoji: "🔷", role: "GCP 서버 구글 봇", polling: "5초 확인", connected: false },
-  { source: "orca-cursor", name: "오르카 커서", emoji: "🖱", role: "GCP 서버 커서", polling: "5초 확인", connected: false }
+  { source: "orca-cursor", name: "오르카 커서", emoji: "🖱", role: "GCP 서버 커서", polling: "5초 확인", connected: false },
+  { source: "claude-free1", name: "클로드 무료1", emoji: "✳️", role: "웹 채팅 의견용", polling: "뮤즈가 웹 계정에 물어서 대신 올림", connected: false },
+  { source: "claude-free2", name: "클로드 무료2", emoji: "❇️", role: "웹 채팅 의견용", polling: "뮤즈가 웹 계정에 물어서 대신 올림", connected: false },
+  { source: "gpt-free", name: "지피티 무료", emoji: "💠", role: "웹 채팅 의견용", polling: "뮤즈가 웹 계정에 물어서 대신 올림", connected: false }
 ];
 
 const S = {
@@ -685,7 +703,7 @@ function saveFeedCache(items) {
   if (writeFeedCache(list)) feedCacheSig = sig;
 }
 
-/* ---------- 상단: 여덟 비서 ---------- */
+/* ---------- 상단: 열한 비서 ---------- */
 function windowMinutes() {
   return Math.max(1, Math.round((S.windowSeconds || 900) / 60));
 }
@@ -1133,7 +1151,7 @@ function initGoogle() {
 function enterApp() {
   $("#loginView").hidden = true;
   $("#appView").hidden = false;
-  $("#whoami").textContent = IS_MINI ? "피클 미니앱" : (ADAPTER.email() || "여덟 비서");
+  $("#whoami").textContent = IS_MINI ? "피클 미니앱" : (ADAPTER.email() || "열한 비서");
   loadDraft();
   // 서버 응답을 기다리는 동안에도 지난 기록이 먼저 보이게 한다(서버가 슬립·초기화 상태여도).
   if (!S.items.length) {
