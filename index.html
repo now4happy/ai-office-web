@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="AI 비서실" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<title>AI 비서실 · 아홉 비서</title>
+<title>AI 비서실 · 여덟 비서</title>
 <style>
   :root{
     --bg:#F5F1E8; --paper:#FFFFFF; --paper-2:#FBF8F0; --line:#E7E0D0;
@@ -21,7 +21,6 @@
     --ok:#1F8A54; --ok-soft:#E5F4EC;
     --warn:#9A5A00; --warn-soft:#FFF0D6;
     --err:#B3261E; --err-soft:#FCEAE8;
-    --pickle:#2F7D4F; --pickle-soft:#E6F3E9;
     --mom-pickle:#A45A12; --mom-pickle-soft:#FCEDDA;
     --mom-muse:#9C2B5A; --mom-muse-soft:#FBE7EF;
     --dad-pickle:#1F5F9A; --dad-pickle-soft:#E3EEF9;
@@ -42,7 +41,6 @@
       --ok:#6EDCA6; --ok-soft:#12331F;
       --warn:#FFC46B; --warn-soft:#3A2A08;
       --err:#FF9A93; --err-soft:#3A1512;
-      --pickle:#8FDCAE; --pickle-soft:#18301F;
       --mom-pickle:#FFC27A; --mom-pickle-soft:#3A2A12;
       --mom-muse:#FFA8C8; --mom-muse-soft:#3D1B2B;
       --dad-pickle:#8FC2F0; --dad-pickle-soft:#14283C;
@@ -90,7 +88,7 @@
   .icon-btn{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--muted);flex:none}
   .icon-btn:hover{background:var(--paper-2)}
 
-  /* ---------- 아홉 비서 ---------- */
+  /* ---------- 여덟 비서 ---------- */
   .roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 0 2px;min-width:0}
   .assistant{
     position:relative;display:flex;align-items:center;gap:9px;text-align:left;
@@ -99,7 +97,6 @@
   }
   .assistant:active{transform:scale(.985)}
   .assistant .avatar{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:18px;flex:none;background:var(--paper-2)}
-  .assistant.src-pickle .avatar{background:var(--pickle-soft)}
   .assistant.src-pickleM .avatar{background:var(--mom-pickle-soft)}
   .assistant.src-muse2 .avatar{background:var(--mom-muse-soft)}
   .assistant.src-pickleF .avatar{background:var(--dad-pickle-soft)}
@@ -142,7 +139,6 @@
   .bubble{max-width:94%;border-radius:15px;padding:9px 12px;background:var(--paper);border:1px solid var(--line);min-width:0}
   .bubble .who{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);margin-bottom:4px}
   .bubble .who .av{width:20px;height:20px;border-radius:7px;display:grid;place-items:center;font-size:12px;flex:none;background:var(--paper-2)}
-  .bubble.src-pickle{border-left:4px solid var(--pickle)}
   .bubble.src-pickleM{border-left:4px solid var(--mom-pickle)}
   .bubble.src-muse2{border-left:4px solid var(--mom-muse)}
   .bubble.src-pickleF{border-left:4px solid var(--dad-pickle)}
@@ -151,7 +147,6 @@
   .bubble.src-orca-gpt{border-left:4px solid var(--orca-gpt)}
   .bubble.src-orca-google{border-left:4px solid var(--orca-google)}
   .bubble.src-orca-cursor{border-left:4px solid var(--orca-cursor)}
-  .bubble.src-pickle .av{background:var(--pickle-soft)}
   .bubble.src-pickleM .av{background:var(--mom-pickle-soft)}
   .bubble.src-muse2 .av{background:var(--mom-muse-soft)}
   .bubble.src-pickleF .av{background:var(--dad-pickle-soft)}
@@ -217,7 +212,7 @@
     .roster{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
   @media (min-width:720px){
-    .roster{grid-template-columns:repeat(5,minmax(0,1fr))}
+    .roster{grid-template-columns:repeat(4,minmax(0,1fr))}
   }
 </style>
 </head>
@@ -228,7 +223,7 @@
   <div class="login-card">
     <div class="logo">💼</div>
     <h1>AI 비서실</h1>
-    <p>아홉 비서가 한 방에서 답하는 비서실</p>
+    <p>여덟 비서가 한 방에서 답하는 비서실</p>
     <div id="gsiButton"></div>
     <div id="loginError" class="login-error" hidden></div>
     <div id="configNotice" class="login-note" hidden>
@@ -250,7 +245,7 @@
           <div class="mark">💼</div>
           <div style="min-width:0">
             <h1>AI 비서실</h1>
-            <div class="sub" id="whoami">아홉 비서</div>
+            <div class="sub" id="whoami">여덟 비서</div>
           </div>
         </div>
         <div class="spacer"></div>
@@ -321,7 +316,6 @@ const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySel
 const IS_MINI = ADAPTER.mode === "miniapp";
 
 const FALLBACK_ASSISTANTS = [
-  { source: "pickle", name: "내 피클", emoji: "🥒", role: "내 폰 피클", polling: "5분 확인", connected: false },
   { source: "pickleM", name: "어머니 피클", emoji: "👩", role: "어머니 폰 피클", polling: "5분 확인", connected: false },
   { source: "muse2", name: "어머니 뮤즈", emoji: "🌼", role: "어머니 폰 뮤즈", polling: "평소 5분 / 회의 중 60초", connected: false },
   { source: "pickleF", name: "아버지 피클", emoji: "👨", role: "아버지 폰 피클", polling: "5분 확인", connected: false },
@@ -691,7 +685,7 @@ function saveFeedCache(items) {
   if (writeFeedCache(list)) feedCacheSig = sig;
 }
 
-/* ---------- 상단: 아홉 비서 ---------- */
+/* ---------- 상단: 여덟 비서 ---------- */
 function windowMinutes() {
   return Math.max(1, Math.round((S.windowSeconds || 900) / 60));
 }
@@ -1139,7 +1133,7 @@ function initGoogle() {
 function enterApp() {
   $("#loginView").hidden = true;
   $("#appView").hidden = false;
-  $("#whoami").textContent = IS_MINI ? "피클 미니앱" : (ADAPTER.email() || "아홉 비서");
+  $("#whoami").textContent = IS_MINI ? "피클 미니앱" : (ADAPTER.email() || "여덟 비서");
   loadDraft();
   // 서버 응답을 기다리는 동안에도 지난 기록이 먼저 보이게 한다(서버가 슬립·초기화 상태여도).
   if (!S.items.length) {
