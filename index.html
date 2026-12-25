@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="AI 비서실" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<title>AI 비서실 · 열 비서</title>
+<title>AI 비서실 · 여섯 비서</title>
 <style>
   :root{
     --bg:#F5F1E8; --paper:#FFFFFF; --paper-2:#FBF8F0; --line:#E7E0D0;
@@ -92,7 +92,7 @@
   .icon-btn{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--muted);flex:none}
   .icon-btn:hover{background:var(--paper-2)}
 
-  /* ---------- 열 비서 ---------- */
+  /* ---------- 여섯 비서 ---------- */
   .roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 0 2px;min-width:0}
   .assistant{
     position:relative;display:flex;align-items:center;gap:9px;text-align:left;
@@ -105,10 +105,6 @@
   .assistant.src-muse2 .avatar{background:var(--mom-muse-soft)}
   .assistant.src-pickleF .avatar{background:var(--dad-pickle-soft)}
   .assistant.src-muse3 .avatar{background:var(--dad-muse-soft)}
-  .assistant.src-orca-claude .avatar{background:var(--orca-claude-soft)}
-  .assistant.src-orca-gpt .avatar{background:var(--orca-gpt-soft)}
-  .assistant.src-orca-google .avatar{background:var(--orca-google-soft)}
-  .assistant.src-orca-cursor .avatar{background:var(--orca-cursor-soft)}
   .assistant.src-claude-free1 .avatar{background:var(--claude-free1-soft)}
   .assistant.src-gpt-free .avatar{background:var(--gpt-free-soft)}
   .assistant .who{flex:1;min-width:0}
@@ -233,7 +229,7 @@
   <div class="login-card">
     <div class="logo">💼</div>
     <h1>AI 비서실</h1>
-    <p>열 비서가 한 방에서 답하는 비서실</p>
+    <p>여섯 비서가 한 방에서 답하는 비서실</p>
     <div id="gsiButton"></div>
     <div id="loginError" class="login-error" hidden></div>
     <div id="configNotice" class="login-note" hidden>
@@ -255,7 +251,7 @@
           <div class="mark">💼</div>
           <div style="min-width:0">
             <h1>AI 비서실</h1>
-            <div class="sub" id="whoami">열 비서</div>
+            <div class="sub" id="whoami">여섯 비서</div>
           </div>
         </div>
         <div class="spacer"></div>
@@ -330,13 +326,19 @@ const FALLBACK_ASSISTANTS = [
   { source: "muse2", name: "어머니 뮤즈", emoji: "🌼", role: "어머니 폰 뮤즈", polling: "평소 5분 / 회의 중 60초", connected: false },
   { source: "pickleF", name: "아버지 피클", emoji: "👨", role: "아버지 폰 피클", polling: "5분 확인", connected: false },
   { source: "muse3", name: "아버지 뮤즈", emoji: "🍁", role: "아버지 폰 뮤즈", polling: "평소 5분 / 회의 중 60초", connected: false },
-  { source: "orca-claude", name: "오르카 클로드", emoji: "🧠", role: "GCP 서버 클로드", polling: "5초 확인", connected: false },
-  { source: "orca-gpt", name: "오르카 지피티", emoji: "🌀", role: "GCP 서버 지피티", polling: "5초 확인", connected: false },
-  { source: "orca-google", name: "오르카 구글", emoji: "🔷", role: "GCP 서버 구글 봇", polling: "5초 확인", connected: false },
-  { source: "orca-cursor", name: "오르카 커서", emoji: "🖱", role: "GCP 서버 커서", polling: "5초 확인", connected: false },
   { source: "claude-free1", name: "클로드 무료1", emoji: "✳️", role: "웹 채팅 의견용", polling: "뮤즈가 웹 계정에 물어서 대신 올림", connected: false },
   { source: "gpt-free", name: "지피티 무료", emoji: "💠", role: "웹 채팅 의견용", polling: "뮤즈가 웹 계정에 물어서 대신 올림", connected: false }
 ];
+
+// 2026-12-26 영구 제외된 오르카 4자리 — 지난 회의·1:1 기록 말풍선에만 이름·이모지를 붙인다(고를 수 없음).
+const RETIRED_ASSISTANTS = [
+  { source: "orca-claude", name: "오르카 클로드", emoji: "🧠", role: "예전 오르카 (제외됨)", connected: false },
+  { source: "orca-gpt", name: "오르카 지피티", emoji: "🌀", role: "예전 오르카 (제외됨)", connected: false },
+  { source: "orca-google", name: "오르카 구글", emoji: "🔷", role: "예전 오르카 (제외됨)", connected: false },
+  { source: "orca-cursor", name: "오르카 커서", emoji: "🖱", role: "예전 오르카 (제외됨)", connected: false }
+];
+const RETIRED_SOURCE_SET = new Set(RETIRED_ASSISTANTS.map(a => a.source));
+function isRetiredSource(source) { return RETIRED_SOURCE_SET.has(String(source || "").trim()); }
 
 const S = {
   assistants: FALLBACK_ASSISTANTS.slice(),
@@ -563,7 +565,7 @@ function attsHtml(atts) {
 
 function assistantOf(source) {
   const src = normSource(source);
-  const found = S.assistants.find(a => a.source === src);
+  const found = S.assistants.find(a => a.source === src) || RETIRED_ASSISTANTS.find(a => a.source === src);
   if (found) return found;
   return { source: src, name: src || "비서", emoji: "💬", connected: false };
 }
@@ -697,7 +699,7 @@ function saveFeedCache(items) {
   if (writeFeedCache(list)) feedCacheSig = sig;
 }
 
-/* ---------- 상단: 열 비서 ---------- */
+/* ---------- 상단: 여섯 비서 ---------- */
 function windowMinutes() {
   return Math.max(1, Math.round((S.windowSeconds || 900) / 60));
 }
@@ -913,8 +915,9 @@ function applyRoster(data) {
     if (w > 0) S.windowSeconds = w;
   }
   // 서버 명단(연결 상태 포함)을 통째로 받는다 — feed 와 sources 가 같은 모양이다.
+  // 오르카 4자리(영구 제외)는 서버가 아직 옛 명단을 보내도 화면에는 올리지 않는다.
   if (Array.isArray(data.assistants) && data.assistants.length) {
-    S.assistants = data.assistants.map(function (a) {
+    S.assistants = data.assistants.filter(function (a) { return !isRetiredSource(a.source); }).map(function (a) {
       return Object.assign({}, a, {
         source: normSource(a.source),
         connected: typeof a.connected === "boolean" ? a.connected : false
@@ -1145,7 +1148,7 @@ function initGoogle() {
 function enterApp() {
   $("#loginView").hidden = true;
   $("#appView").hidden = false;
-  $("#whoami").textContent = IS_MINI ? "피클 미니앱" : (ADAPTER.email() || "열 비서");
+  $("#whoami").textContent = IS_MINI ? "피클 미니앱" : (ADAPTER.email() || "여섯 비서");
   loadDraft();
   // 서버 응답을 기다리는 동안에도 지난 기록이 먼저 보이게 한다(서버가 슬립·초기화 상태여도).
   if (!S.items.length) {
@@ -1254,7 +1257,9 @@ async function boot() {
     $("#loginView").hidden = true;
     // 앱이 첫 화면에 넘겨준 초기 데이터(정적인 비서 명단)를 바로 쓴다.
     const init = window.initialData || {};
-    if (Array.isArray(init.assistants) && init.assistants.length) S.assistants = init.assistants;
+    if (Array.isArray(init.assistants) && init.assistants.length) {
+      S.assistants = init.assistants.filter(function (a) { return !isRetiredSource(a.source); });
+    }
     if (init.wait_seconds) S.waitSeconds = init.wait_seconds;
     if (init.wait_hint) S.waitHint = init.wait_hint;
     if (Array.isArray(init.turn_options) && init.turn_options.length) S.turnOptions = init.turn_options;
