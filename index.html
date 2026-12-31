@@ -267,7 +267,7 @@
         <button class="icon-btn" id="logoutBtn" title="로그아웃">⎋</button>
       </div>
       <div class="roster" id="roster" role="group" aria-label="비서 고르기"></div>
-      <div class="roster-note" id="rosterNote">초록 점은 최근 15분 안에 신호를 보낸 비서예요. 하나 고르면 1:1 대화, 둘 이상 고르면 함께 회의가 돼요. 🐦 네이버 버드는 네이버 특화(쇼핑·예약·지도·캘린더·메일) · 앱 전용 수동 전달.</div>
+      <div class="roster-note" id="rosterNote">초록 점은 최근 15분 안에 신호를 보낸 비서예요. 하나 고르면 1:1 대화, 둘 이상 고르면 함께 회의가 돼요. 🐦 네이버 버드는 네이버 특화(쇼핑·예약·지도·캘린더·메일) · 앱 전용, 5분 자동 확인 불가(버드가 직접 확인) · 현재는 수동 전달·회수 방식.</div>
     </div>
   </header>
 
@@ -337,7 +337,7 @@ const FALLBACK_ASSISTANTS = [
   { source: "claude-free1", name: "클로드 무료1", emoji: "✳️", role: "웹 채팅 의견용", polling: "뮤즈가 웹 계정에 물어서 대신 올림", connected: false },
   { source: "gpt-free", name: "지피티 무료", emoji: "💠", role: "웹 채팅 의견용", polling: "뮤즈가 웹 계정에 물어서 대신 올림", connected: false },
   // 네이버 버드 — 네이버 특화 AI. 앱 전용(PC·웹·외부 API 없음) 수동 슬롯이라 자동 신호 없이도 고를 수 있다.
-  { source: "bird", name: "네이버 버드", emoji: "🐦", role: "네이버 특화 AI (쇼핑·예약·지도·캘린더·메일)", polling: "앱 전용 · 폰 버드 앱에 수동 전달·회수 (PC·웹·API 미지원)", mode: "manual", connected: false }
+  { source: "bird", name: "네이버 버드", emoji: "🐦", role: "네이버 특화 AI (쇼핑·예약·지도·캘린더·메일)", polling: "앱 전용 · 5분 자동 확인 불가(버드가 직접 확인) · 현재는 수동 전달·회수 (PC·웹·API 미지원)", mode: "manual", connected: false }
 ];
 
 // 2026-12-26 영구 제외된 오르카 4자리 — 지난 회의·1:1 기록 말풍선에만 이름·이모지를 붙인다(고를 수 없음).
@@ -743,7 +743,7 @@ function renderRoster() {
 
   // 수동 슬롯(네이버 버드)은 초록 점 대신 테두리로 안내한다 — 자동 폴링이 없다.
   const manualOn = S.assistants.filter(a => a.mode === "manual").map(a => (a.emoji || "🐦") + " " + (a.name || a.source));
-  const manualNote = manualOn.length ? " " + manualOn.join(" · ") + "는 네이버 특화(쇼핑·예약·지도·캘린더·메일) · 앱 전용 수동 전달이에요." : "";
+  const manualNote = manualOn.length ? " " + manualOn.join(" · ") + "는 네이버 특화(쇼핑·예약·지도·캘린더·메일) · 앱 전용, 5분 자동 확인 불가(버드가 직접 확인) · 현재는 수동 전달·회수 방식이에요." : "";
 
   const online = S.assistants.filter(a => a.connected).length;
   const countEl = $("#connCount");
@@ -779,7 +779,7 @@ function renderMode() {
     seg.hidden = true;
     return;
   }
-  const manualNote = sel.some(s => assistantOf(s).mode === "manual") ? " · 🐦 버드는 폰 버드 앱에 직접 물어 답을 전달해요" : "";
+  const manualNote = sel.some(s => assistantOf(s).mode === "manual") ? " · 🐦 버드는 5분 자동 확인 불가 · 폰 버드 앱에 직접 물어 받은 답을 전달해요" : "";
   if (sel.length === 1) {
     const a = assistantOf(sel[0]);
     $("#modeText").innerHTML = "<b>1:1 대화</b> · " + esc(a.name) + "에게 물어요" + esc(manualNote);
@@ -840,7 +840,7 @@ function bubbleHtml(item, opts) {
   const turnno = opts.showTurn && item.max_turns > 1 ? '<span class="turnno">' + (item.turn_index || 1) + "/" + (item.max_turns || 1) + "턴</span>" : "";
   const when = pending ? "" : '<span class="time">' + esc(clock(item.replied_at || item.created_at)) + "</span>";
   const waitText = a.mode === "manual"
-    ? "🐦 네이버 버드 · 폰 버드 앱에 물어보고 답을 전달해 주세요 (자동 폴링 없음)"
+    ? "🐦 네이버 버드 · 5분 자동 확인 불가(버드가 직접 확인) — 폰 버드 앱에 물어 받은 답을 전달해 주세요 (수동 전달·회수)"
     : S.waitHint;
   const body = pending
     ? '<div class="body"><span class="spinner"></span>' + esc(waitText) + "</div>"
