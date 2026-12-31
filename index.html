@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="AI 비서실" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<title>AI 비서실 · 여섯 비서</title>
+<title>AI 비서실 · 일곱 비서</title>
 <style>
   :root{
     --bg:#F5F1E8; --paper:#FFFFFF; --paper-2:#FBF8F0; --line:#E7E0D0;
@@ -31,6 +31,7 @@
     --orca-cursor:#4D7C0F; --orca-cursor-soft:#EEF6DB;
     --claude-free1:#B45309; --claude-free1-soft:#FCEFD7;
     --gpt-free:#15803D; --gpt-free-soft:#E1F4E8;
+    --bird:#03C75A; --bird-soft:#E3F7EC;
     --shadow:0 1px 2px rgba(30,28,24,.05), 0 8px 22px rgba(30,28,24,.06);
     --r-lg:22px; --r-md:16px; --r-sm:12px;
     --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -53,6 +54,7 @@
       --orca-cursor:#B6D96A; --orca-cursor-soft:#242E12;
       --claude-free1:#F3B45C; --claude-free1-soft:#3A2A10;
       --gpt-free:#7ADB9B; --gpt-free-soft:#102E1B;
+      --bird:#5FE29A; --bird-soft:#0F2E1E;
       --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
     }
   }
@@ -92,7 +94,7 @@
   .icon-btn{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--muted);flex:none}
   .icon-btn:hover{background:var(--paper-2)}
 
-  /* ---------- 여섯 비서 ---------- */
+  /* ---------- 일곱 비서 ---------- */
   .roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 0 2px;min-width:0}
   .assistant{
     position:relative;display:flex;align-items:center;gap:9px;text-align:left;
@@ -107,6 +109,10 @@
   .assistant.src-muse3 .avatar{background:var(--dad-muse-soft)}
   .assistant.src-claude-free1 .avatar{background:var(--claude-free1-soft)}
   .assistant.src-gpt-free .avatar{background:var(--gpt-free-soft)}
+  .assistant.src-bird .avatar{background:var(--bird-soft)}
+  .assistant.manual{border-color:color-mix(in srgb,var(--bird) 45%,var(--line))}
+  .assistant.manual .dot{background:var(--bird)}
+  .assistant.manual .st{color:var(--bird)}
   .assistant .who{flex:1;min-width:0}
   .assistant .nm{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .assistant .st{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);white-space:nowrap}
@@ -151,6 +157,7 @@
   .bubble.src-orca-cursor{border-left:4px solid var(--orca-cursor)}
   .bubble.src-claude-free1{border-left:4px solid var(--claude-free1)}
   .bubble.src-gpt-free{border-left:4px solid var(--gpt-free)}
+  .bubble.src-bird{border-left:4px solid var(--bird)}
   .bubble.src-pickleM .av{background:var(--mom-pickle-soft)}
   .bubble.src-muse2 .av{background:var(--mom-muse-soft)}
   .bubble.src-pickleF .av{background:var(--dad-pickle-soft)}
@@ -161,6 +168,7 @@
   .bubble.src-orca-cursor .av{background:var(--orca-cursor-soft)}
   .bubble.src-claude-free1 .av{background:var(--claude-free1-soft)}
   .bubble.src-gpt-free .av{background:var(--gpt-free-soft)}
+  .bubble.src-bird .av{background:var(--bird-soft)}
   .bubble .who b{color:var(--ink);font-size:12px}
   .bubble .who .turnno{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
   .bubble .who .time{margin-left:auto;font-size:10.5px;color:var(--faint)}
@@ -229,7 +237,7 @@
   <div class="login-card">
     <div class="logo">💼</div>
     <h1>AI 비서실</h1>
-    <p>여섯 비서가 한 방에서 답하는 비서실</p>
+    <p>일곱 비서가 한 방에서 답하는 비서실</p>
     <div id="gsiButton"></div>
     <div id="loginError" class="login-error" hidden></div>
     <div id="configNotice" class="login-note" hidden>
@@ -251,7 +259,7 @@
           <div class="mark">💼</div>
           <div style="min-width:0">
             <h1>AI 비서실</h1>
-            <div class="sub" id="whoami">여섯 비서</div>
+            <div class="sub" id="whoami">일곱 비서</div>
           </div>
         </div>
         <div class="spacer"></div>
@@ -259,7 +267,7 @@
         <button class="icon-btn" id="logoutBtn" title="로그아웃">⎋</button>
       </div>
       <div class="roster" id="roster" role="group" aria-label="비서 고르기"></div>
-      <div class="roster-note" id="rosterNote">초록 점은 최근 15분 안에 신호를 보낸 비서예요. 하나 고르면 1:1 대화, 둘 이상 고르면 함께 회의가 돼요.</div>
+      <div class="roster-note" id="rosterNote">초록 점은 최근 15분 안에 신호를 보낸 비서예요. 하나 고르면 1:1 대화, 둘 이상 고르면 함께 회의가 돼요. 🐦 네이버 버드는 네이버 특화(쇼핑·예약·지도·캘린더·메일) · 앱 전용 수동 전달.</div>
     </div>
   </header>
 
@@ -327,7 +335,9 @@ const FALLBACK_ASSISTANTS = [
   { source: "pickleF", name: "아버지 피클", emoji: "👨", role: "아버지 폰 피클", polling: "5분 확인", connected: false },
   { source: "muse3", name: "아버지 뮤즈", emoji: "🍁", role: "아버지 폰 뮤즈", polling: "평소 5분 / 회의 중 60초", connected: false },
   { source: "claude-free1", name: "클로드 무료1", emoji: "✳️", role: "웹 채팅 의견용", polling: "뮤즈가 웹 계정에 물어서 대신 올림", connected: false },
-  { source: "gpt-free", name: "지피티 무료", emoji: "💠", role: "웹 채팅 의견용", polling: "뮤즈가 웹 계정에 물어서 대신 올림", connected: false }
+  { source: "gpt-free", name: "지피티 무료", emoji: "💠", role: "웹 채팅 의견용", polling: "뮤즈가 웹 계정에 물어서 대신 올림", connected: false },
+  // 네이버 버드 — 네이버 특화 AI. 앱 전용(PC·웹·외부 API 없음) 수동 슬롯이라 자동 신호 없이도 고를 수 있다.
+  { source: "bird", name: "네이버 버드", emoji: "🐦", role: "네이버 특화 AI (쇼핑·예약·지도·캘린더·메일)", polling: "앱 전용 · 폰 버드 앱에 수동 전달·회수 (PC·웹·API 미지원)", mode: "manual", connected: false }
 ];
 
 // 2026-12-26 영구 제외된 오르카 4자리 — 지난 회의·1:1 기록 말풍선에만 이름·이모지를 붙인다(고를 수 없음).
@@ -699,7 +709,7 @@ function saveFeedCache(items) {
   if (writeFeedCache(list)) feedCacheSig = sig;
 }
 
-/* ---------- 상단: 여섯 비서 ---------- */
+/* ---------- 상단: 일곱 비서 ---------- */
 function windowMinutes() {
   return Math.max(1, Math.round((S.windowSeconds || 900) / 60));
 }
@@ -712,19 +722,28 @@ function renderRoster() {
     const src = normSource(a.source);
     const blank = !S.rosterLoaded;   // 서버에서 명단을 아직 한 번도 못 받음
     const on = !!a.connected && !blank;
+    const manual = a.mode === "manual";   // 네이버 버드처럼 사람이 전달하는 수동 슬롯
     const sel = S.selected.has(src);
-    const stText = blank ? (S.link === "down" ? "확인 불가" : "확인 중…") : (on ? "연결됨" : "신호 없음");
+    const stText = manual
+      ? (on ? "답변 받음" : "수동 전달")
+      : (blank ? (S.link === "down" ? "확인 불가" : "확인 중…") : (on ? "연결됨" : "신호 없음"));
     const seen = on && a.seconds_ago != null
       ? (a.seconds_ago < 60 ? "방금 신호" : Math.floor(a.seconds_ago / 60) + "분 전 신호")
       : "최근 " + winMin + "분 신호 없음";
-    const title = a.name + " · " + (a.role || "") + " · " + seen + (on || blank ? "" : " — 연결된 비서만 고를 수 있어요");
-    return '<button type="button" class="assistant src-' + esc(src) + (on ? " on" : " off") + (sel ? " sel" : "") + '"'
+    const title = manual
+      ? a.name + " · " + (a.role || "") + " · " + (a.polling || "") + (on ? " · " + seen : " — 연결 신호 없이 고를 수 있어요")
+      : a.name + " · " + (a.role || "") + " · " + seen + (on || blank ? "" : " — 연결된 비서만 고를 수 있어요");
+    return '<button type="button" class="assistant src-' + esc(src) + (on ? " on" : (manual ? " manual" : " off")) + (sel ? " sel" : "") + '"'
       + ' data-assistant="' + esc(src) + '" aria-pressed="' + (sel ? "true" : "false") + '" title="' + esc(title) + '">'
       + '<span class="avatar">' + esc(a.emoji || "💬") + '</span>'
       + '<span class="who"><span class="nm">' + esc(a.name || src) + '</span>'
       + '<span class="st"><span class="dot"></span>' + esc(stText) + '</span></span>'
       + '</button>';
   }).join("");
+
+  // 수동 슬롯(네이버 버드)은 초록 점 대신 테두리로 안내한다 — 자동 폴링이 없다.
+  const manualOn = S.assistants.filter(a => a.mode === "manual").map(a => (a.emoji || "🐦") + " " + (a.name || a.source));
+  const manualNote = manualOn.length ? " " + manualOn.join(" · ") + "는 네이버 특화(쇼핑·예약·지도·캘린더·메일) · 앱 전용 수동 전달이에요." : "";
 
   const online = S.assistants.filter(a => a.connected).length;
   const countEl = $("#connCount");
@@ -736,7 +755,7 @@ function renderRoster() {
   }
   if (S.link === "ok") {
     countEl.innerHTML = "연결 <b>" + online + "</b>/" + S.assistants.length;
-    if (noteEl) noteEl.textContent = "초록 점은 최근 " + winMin + "분 안에 신호를 보낸 비서예요. 하나 고르면 1:1 대화, 둘 이상 고르면 함께 회의가 돼요.";
+    if (noteEl) noteEl.textContent = "초록 점은 최근 " + winMin + "분 안에 신호를 보낸 비서예요. 하나 고르면 1:1 대화, 둘 이상 고르면 함께 회의가 돼요." + manualNote;
     return;
   }
   const secs = S.lastOkAt ? Math.max(0, Math.round((Date.now() - S.lastOkAt) / 1000)) : 0;
@@ -760,14 +779,15 @@ function renderMode() {
     seg.hidden = true;
     return;
   }
+  const manualNote = sel.some(s => assistantOf(s).mode === "manual") ? " · 🐦 버드는 폰 버드 앱에 직접 물어 답을 전달해요" : "";
   if (sel.length === 1) {
     const a = assistantOf(sel[0]);
-    $("#modeText").innerHTML = "<b>1:1 대화</b> · " + esc(a.name) + "에게 물어요";
+    $("#modeText").innerHTML = "<b>1:1 대화</b> · " + esc(a.name) + "에게 물어요" + esc(manualNote);
     seg.hidden = true;
     return;
   }
   const names = sel.map(s => assistantOf(s).name).join(" · ");
-  $("#modeText").innerHTML = "<b>함께 회의</b> · " + esc(names);
+  $("#modeText").innerHTML = "<b>함께 회의</b> · " + esc(names) + esc(manualNote);
   seg.hidden = false;
   seg.innerHTML = S.turnOptions.map(function (t) {
     return '<button type="button" class="' + (S.turns === t ? "on" : "") + '" data-turns="' + t + '">' + t + '턴</button>';
@@ -819,8 +839,11 @@ function bubbleHtml(item, opts) {
   const pending = item.status === "pending";
   const turnno = opts.showTurn && item.max_turns > 1 ? '<span class="turnno">' + (item.turn_index || 1) + "/" + (item.max_turns || 1) + "턴</span>" : "";
   const when = pending ? "" : '<span class="time">' + esc(clock(item.replied_at || item.created_at)) + "</span>";
+  const waitText = a.mode === "manual"
+    ? "🐦 네이버 버드 · 폰 버드 앱에 물어보고 답을 전달해 주세요 (자동 폴링 없음)"
+    : S.waitHint;
   const body = pending
-    ? '<div class="body"><span class="spinner"></span>' + esc(S.waitHint) + "</div>"
+    ? '<div class="body"><span class="spinner"></span>' + esc(waitText) + "</div>"
     : '<div class="body">' + esc(item.reply || "") + "</div>";
   return '<div class="bubble src-' + esc(src) + (pending ? " pending" : "") + '">'
     + '<div class="who"><span class="av">' + esc(a.emoji || "💬") + "</span><b>" + esc(a.name || src) + "</b>" + turnno + when + "</div>"
@@ -1148,7 +1171,7 @@ function initGoogle() {
 function enterApp() {
   $("#loginView").hidden = true;
   $("#appView").hidden = false;
-  $("#whoami").textContent = IS_MINI ? "피클 미니앱" : (ADAPTER.email() || "여섯 비서");
+  $("#whoami").textContent = IS_MINI ? "피클 미니앱" : (ADAPTER.email() || "일곱 비서");
   loadDraft();
   // 서버 응답을 기다리는 동안에도 지난 기록이 먼저 보이게 한다(서버가 슬립·초기화 상태여도).
   if (!S.items.length) {
@@ -1201,7 +1224,7 @@ document.addEventListener("click", function (ev) {
   if (card) {
     const src = card.dataset.assistant;
     const a = assistantOf(src);
-    if (!a.connected) { toast("최근 " + windowMinutes() + "분 안에 신호를 보낸 비서만 고를 수 있어요.", true); return; }
+    if (!a.connected && a.mode !== "manual") { toast("최근 " + windowMinutes() + "분 안에 신호를 보낸 비서만 고를 수 있어요.", true); return; }
     if (S.selected.has(src)) S.selected.delete(src); else S.selected.add(src);
     renderRoster();
     renderMode();
